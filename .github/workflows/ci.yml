@@ -1,0 +1,178 @@
+name: CI — Test, Build & Artifacts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-components:
+    name: Detect Workspace Components & Validate Docs
+    runs-on: ubuntu-latest
+    outputs:
+      has_rust: ${{ steps.detect.outputs.has_rust }}
+      has_api: ${{ steps.detect.outputs.has_api }}
+      has_web: ${{ steps.detect.outputs.has_web }}
+      has_desktop: ${{ steps.detect.outputs.has_desktop }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required documentation
+        run: |
+          required_files=(
+            "README.md"
+            "STRUCTURE.md"
+            "ROADMAP.md"
+            "AGENTS.md"
+            "docs/01-ARCHITECTURE.md"
+            "docs/02-SECURITY-PRIVACY.md"
+            "docs/03-WEB-AND-QR-SPEC.md"
+            "docs/04-DESKTOP-AND-BANKS.md"
+            "docs/05-WIDGETS-AND-INTEGRATIONS.md"
+            "docs/06-DATABASE-AND-API.md"
+          )
+          for f in "${required_files[@]}"; do
+            if [ ! -s "$f" ]; then
+              echo "Missing or empty required doc: $f"
+              exit 1
+            fi
+          done
+          echo "All documentation files are present and non-empty."
+
+      - name: Detect initialized components
+        id: detect
+        run: |
+          has_rust=false
+          has_api=false
+          has_web=false
+          has_desktop=false
+          [ -f Cargo.toml ] && has_rust=true
+          [ -f apps/api/Cargo.toml ] && has_api=true
+          [ -f apps/web/package.json ] && has_web=true
+          [ -f apps/desktop/src-tauri/Cargo.toml ] && has_desktop=true
+
+          echo "has_rust=$has_rust" >> "$GITHUB_OUTPUT"
+          echo "has_api=$has_api" >> "$GITHUB_OUTPUT"
+          echo "has_web=$has_web" >> "$GITHUB_OUTPUT"
+          echo "has_desktop=$has_desktop" >> "$GITHUB_OUTPUT"
+          echo "Detected -> rust=$has_rust api=$has_api web=$has_web desktop=$has_desktop"
+
+  rust-checks:
+    name: Rust Format, Clippy & Tests (Linux)
+    needs: detect-components
+    if: needs.detect-components.outputs.has_rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy (excluding Windows desktop crate)
+        run: |
+          if [ "${{ needs.detect-components.outputs.has_desktop }}" = "true" ]; then
+            cargo clippy --workspace --exclude didonate-desktop --all-targets -- -D warnings
+          else
+            cargo clippy --workspace --all-targets -- -D warnings
+          fi
+
+      - name: Run workspace tests (excluding Windows desktop crate)
+        run: |
+          if [ "${{ needs.detect-components.outputs.has_desktop }}" = "true" ]; then
+            cargo test --workspace --exclude didonate-desktop
+          else
+            cargo test --workspace
+          fi
+
+  web-checks:
+    name: Next.js Lint & Build
+    needs: detect-components
+    if: needs.detect-components.outputs.has_web == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build Next.js app
+        run: npm run build
+
+  desktop-windows-build:
+    name: Windows Desktop Build & Artifacts (Tauri v2)
+    needs: detect-components
+    if: needs.detect-components.outputs.has_desktop == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Desktop UI dependencies
+        working-directory: apps/desktop
+        run: |
+          if (Test-Path package-lock.json) { npm ci } else { npm install }
+
+      - name: Run Desktop Rust tests & Clippy
+        run: |
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+          cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build Tauri Windows bundle
+        working-directory: apps/desktop
+        run: npx tauri build
+
+      - name: Upload Windows Installer & Binary Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: didonate-desktop-windows-${{ github.sha }}
+          retention-days: 30
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/*.exe

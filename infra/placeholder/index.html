@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DiDonate — Прямые донаты по номеру карты без комиссий</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --card: #121826;
+      --border: #1f293d;
+      --text: #e6edf7;
+      --muted: #93a4bd;
+      --accent: #7c5cff;
+      --accent-2: #22d3ee;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(800px 420px at 15% 10%, rgba(124, 92, 255, 0.16), transparent 60%),
+        radial-gradient(700px 420px at 85% 90%, rgba(34, 211, 238, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+    }
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: rgba(18, 24, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ok);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(28px, 5vw, 40px);
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #67e8f9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 24px 0;
+    }
+    .pill {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+    .pill strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+    .pill span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 26px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--muted);
+    }
+    a.btn {
+      display: inline-block;
+      text-decoration: none;
+      color: #ffffff;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #5b3df5);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    a.btn:hover { opacity: 0.92; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge"><span class="dot"></span>Инфраструктура готова · Идёт разработка</div>
+    <h1>DiDonate</h1>
+    <p>
+      Платформа и Rust-приложение для стримеров: получение донатов напрямую на карту банка
+      без комиссий и посредников, с приватным QR-кодом, настраиваемыми OBS-виджетами и
+      интеграцией DonationAlerts.
+    </p>
+    <div class="grid">
+      <div class="pill">
+        <strong>0% комиссии</strong>
+        <span>Прямые переводы на карту</span>
+      </div>
+      <div class="pill">
+        <strong>Zero-Knowledge</strong>
+        <span>Сервер не видит тексты донатов и банки</span>
+      </div>
+      <div class="pill">
+        <strong>Rust + OBS</strong>
+        <span>Виджеты, TTS и мосты в DA</span>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Домен: <strong>di.mjkey.ru</strong></span>
+      <a class="btn" href="https://github.com/MjKey/DiDonate" target="_blank" rel="noopener noreferrer">
+        GitHub MjKey/DiDonate
+      </a>
+    </div>
+  </main>
+</body>
+</html>
