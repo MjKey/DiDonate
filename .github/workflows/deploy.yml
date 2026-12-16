@@ -87,6 +87,9 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GHCR_ACTOR: ${{ github.actor }}
+      DEPLOY_SHA: ${{ github.sha }}
       HAS_API_IMAGE: ${{ needs.build-and-publish-images.outputs.has_api_image }}
       HAS_WEB_IMAGE: ${{ needs.build-and-publish-images.outputs.has_web_image }}
     steps:
@@ -102,16 +105,28 @@ jobs:
           fi
 
           mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
 
-          ssh -i ~/.ssh/id_deploy "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p /opt/didonate/placeholder"
-          scp -i ~/.ssh/id_deploy infra/placeholder/index.html "$DEPLOY_USER@$DEPLOY_HOST:/opt/didonate/placeholder/index.html"
-          scp -i ~/.ssh/id_deploy infra/docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/opt/didonate/docker-compose.prod.yml"
+          SSH_OPTS="-i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new"
+
+          ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p /opt/didonate/placeholder"
+          scp $SSH_OPTS infra/placeholder/index.html "$DEPLOY_USER@$DEPLOY_HOST:/opt/didonate/placeholder/index.html"
+          scp $SSH_OPTS infra/docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/opt/didonate/docker-compose.prod.yml"
 
           if [ "$HAS_API_IMAGE" = "true" ] && [ "$HAS_WEB_IMAGE" = "true" ]; then
-            ssh -i ~/.ssh/id_deploy "$DEPLOY_USER@$DEPLOY_HOST" "cd /opt/didonate && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d"
+            printf '%s' "$GHCR_TOKEN" | ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GHCR_ACTOR' --password-stdin && cd /opt/didonate && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d"
+            DEPLOY_MODE="Containers updated (api + web)"
           else
-            echo "Placeholder and compose config synced to /opt/didonate (waiting for Phase 1 Dockerfiles)."
+            DEPLOY_MODE="Placeholder & docker-compose synced (waiting for Phase 1 Dockerfiles)"
           fi
+
+          curl -fsSI https://di.mjkey.ru > /dev/null
+
+          {
+            echo "### Деплой на di.mjkey.ru успешен"
+            echo "- Commit: \`$DEPLOY_SHA\`"
+            echo "- Режим: $DEPLOY_MODE"
+            echo "- Проверка: https://di.mjkey.ru (HTTP 200 OK)"
+          } >> "$GITHUB_STEP_SUMMARY"
