@@ -50,3 +50,22 @@
   - В `crates/donate-core/src/comment.rs` исправлена функция `split_dash_separator` (поиск самого раннего разделителя по позиции, а не по порядку в списке).
 - **Итог / важные детали:**
   - Компилируется и тестируется строго на GitHub Actions; на момент фиксации финишный прогон CI + Deploy поставлен на проверку через `gh`.
+
+---
+
+## 2026-12-16 (22:12 MSK) — Завершение Фазы 1: PostgreSQL, Twitch OAuth, ЛК стримера, `/u/[slug]` и QR Mobile Copy Mode
+
+- **Когда делали:** 2026-12-16 21:53–22:15 (UTC+3)
+- **Что делали:**
+  - На сервере `mysite` в `/opt/didonate/.env` (`chmod 600`) прописаны `TWITCH_CLIENT_ID` и `TWITCH_CLIENT_SECRET` (в репозиторий секреты не записывались).
+  - В `apps/api`:
+    - Добавлена миграция `migrations/0001_init.sql` (`users`, `oauth_accounts`, `oauth_states`, `sessions`, `donation_pages`, `payment_methods`, `audit_logs`).
+    - Реализована авторизация **Twitch OAuth 2.0 (Authorization Code + PKCE S256 + одноразовый `state`)** без лишних scope и без хранения токенов Twitch; HttpOnly сессии (`SHA-256`).
+    - Реализован `rate_limit.rs`, валидация `slug`, CRUD ЛК (`/api/v1/me`, `/api/v1/me/page`, `/api/v1/me/payment-methods*`, `/api/v1/me/audit`) и публичный API (`/api/v1/public/pages/{slug}`).
+  - В `apps/web`:
+    - Главная страница с кнопкой входа через Twitch и `HeaderAuthButton`.
+    - Личный кабинет (`/dashboard`): управление картами с живой проверкой Луна и порядком, редактор оформления и префикса донат-страницы, аудит изменений карт.
+    - Публичная донат-страница (`/u/[slug]`): выбор банка, сборка комментария `Благотворительный донат [Подарок] ...` в реальном времени, локальная генерация QR с приватным `#hash` (`#v=1&b=...&n=...&m=...`) и **Mobile Copy Mode** для копирования карты и комментария в 2 тапа.
+- **Проверка продакшена (`https://di.mjkey.ru`):**
+  - В `didonate-db-1` подтверждены все 7 таблиц + `_sqlx_migrations`.
+  - Проверены живые ответы: `/` → `200`, `/dashboard` → `200`, `/api/v1/health` → `200`, `/api/v1/banks` → `200`, `/api/v1/me` (без cookie) → `401`, `/api/v1/public/pages/nonexistent-check` → `404`, `/api/v1/auth/twitch` → `307` на Twitch OAuth.
