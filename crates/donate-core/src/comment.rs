@@ -169,12 +169,17 @@ fn starts_with_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
 }
 
 fn split_dash_separator(input: &str) -> Option<(&str, &str)> {
+    let mut earliest: Option<(usize, usize)> = None;
     for sep in [" - ", " – ", " — "] {
-        if let Some((left, right)) = input.split_once(sep) {
-            return Some((left.trim(), right.trim()));
+        if let Some(pos) = input.find(sep) {
+            match earliest {
+                Some((best_pos, _)) if pos >= best_pos => {}
+                _ => earliest = Some((pos, sep.len())),
+            }
         }
     }
-    None
+    let (pos, sep_len) = earliest?;
+    Some((input[..pos].trim(), input[pos + sep_len..].trim()))
 }
 
 pub fn parse_comment(raw_comment: &str, expected_prefix: Option<&str>) -> ParsedDonationComment {

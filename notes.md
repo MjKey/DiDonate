@@ -31,3 +31,22 @@
     - Выпущен SSL-сертификат Let's Encrypt через `certbot --nginx -d di.mjkey.ru --redirect` (действует до `2027-03-16`).
     - Подтверждено: `http://di.mjkey.ru` → `301`, `https://di.mjkey.ru` → `HTTP/2 200 OK` с валидным TLS.
   - Зафиксированы утверждённые параметры: стек веба **Next.js (App Router)**, приоритет банков Фазы 3 (**Т-Банк**, **Сбербанк Онлайн**, **Альфа-Банк** + `generic`), репозиторий `https://github.com/MjKey/DiDonate`.
+
+---
+
+## 2026-12-16 (21:39 MSK) — Завершение Фазы 0: Workspace, `donate-core`, деплой `di.mjkey.ru` и CI-артефакты
+
+- **Когда делали:** 2026-12-16 21:18–21:40 (UTC+3)
+- **Что делали:**
+  - Создан Cargo Workspace (`Cargo.toml`, `rustfmt.toml`, `.dockerignore`) и крейты:
+    - `crates/donate-core`: реестр 8 банков (`BankCode`, `BankMeta`), валидация карт по Луну + определение ПС (`Mir`, `Visa`, `Mastercard`, `UnionPay`), форматтер/парсер комментариев `Благотворительный донат [Подарок] ...`, HTML-экранирование, 30+ unit и integration тестов.
+    - `crates/bank-adapters`: `BankSessionState`, `RawBankTransaction`, SHA-256 `compute_dedup_key`, `is_domain_allowed` с тестами.
+    - `crates/integrations`: `NormalizedDonation`, `DonationForwarder` trait, `format_da_custom_alert_header` с тестами.
+  - Созданы и запущены через GHCR + `docker-compose` на `mysite`:
+    - `apps/api` (`axum`, `/health`, `/api/v1/health`, `/api/v1/banks`, `127.0.0.1:3111`).
+    - `apps/web` (Next.js 15 App Router + Tailwind CSS + живое клиентское демо комментария, `127.0.0.1:3110`).
+    - `apps/desktop` (Tauri v2 + React/TS + сгенерированные иконки + IPC команды к `donate-core`).
+  - На сервере `mysite` создан `/opt/didonate/.env`, обновлён `/etc/nginx/sites-available/di.mjkey.ru` на проксирование `/api/` → `3111` и `/` → `3110` (проверено: `https://di.mjkey.ru` и `/api/v1/banks` отдают `200 OK`).
+  - В `crates/donate-core/src/comment.rs` исправлена функция `split_dash_separator` (поиск самого раннего разделителя по позиции, а не по порядку в списке).
+- **Итог / важные детали:**
+  - Компилируется и тестируется строго на GitHub Actions; на момент фиксации финишный прогон CI + Deploy поставлен на проверку через `gh`.
