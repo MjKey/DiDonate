@@ -1,0 +1,18 @@
+[package]
+name = "didonate-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "DiDonate desktop client for streamers (Tauri v2)."
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+bank-adapters = { path = "../../../crates/bank-adapters" }
+donate-core = { path = "../../../crates/donate-core" }
+integrations = { path = "../../../crates/integrations" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }

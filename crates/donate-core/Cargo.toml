@@ -1,0 +1,11 @@
+[package]
+name = "donate-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core domain logic for DiDonate: banks registry, Luhn card validation, comment formatting and parsing."
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true

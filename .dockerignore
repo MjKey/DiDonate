@@ -1,0 +1,8 @@
+.git
+target
+**/node_modules
+**/.next
+**/.env*
+apps/desktop/dist
+docs
+notes.md

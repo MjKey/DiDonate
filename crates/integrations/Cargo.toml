@@ -1,0 +1,13 @@
+[package]
+name = "integrations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "External donation forwarders (DonationAlerts API, HMAC webhooks, Twitch chat) for DiDonate."
+
+[dependencies]
+async-trait.workspace = true
+donate-core = { path = "../donate-core" }
+serde.workspace = true
+thiserror.workspace = true
