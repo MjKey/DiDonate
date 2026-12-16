@@ -233,7 +233,9 @@ pub async fn twitch_callback(
         .data
         .into_iter()
         .next()
-        .ok_or(ApiError::Unauthorized("Twitch не вернул данные пользователя"))?;
+        .ok_or(ApiError::Unauthorized(
+            "Twitch не вернул данные пользователя",
+        ))?;
 
     let mut tx = state.db.begin().await.map_err(|_| ApiError::Internal)?;
 
