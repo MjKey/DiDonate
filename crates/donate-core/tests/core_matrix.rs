@@ -48,7 +48,10 @@ fn sanitize_collapses_unicode_spaces_and_control_chars() {
 
 #[test]
 fn parse_comment_with_custom_prefix_works() {
-    let parsed = parse_comment("Донат стримеру от Лера - Спасибо за контент", Some("Донат стримеру"));
+    let parsed = parse_comment(
+        "Донат стримеру от Лера - Спасибо за контент",
+        Some("Донат стримеру"),
+    );
     assert!(parsed.matched_prefix);
     assert_eq!(parsed.donor_name.as_deref(), Some("Лера"));
     assert_eq!(parsed.message.as_deref(), Some("Спасибо за контент"));

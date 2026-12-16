@@ -94,9 +94,7 @@ pub fn format_comment(
         .map(|s| truncate_chars(&s, opts.max_nick_len).0)
         .filter(|s| !s.is_empty());
 
-    let clean_msg = message
-        .map(sanitize_inline_text)
-        .filter(|s| !s.is_empty());
+    let clean_msg = message.map(sanitize_inline_text).filter(|s| !s.is_empty());
 
     let base_head = match &clean_nick {
         Some(nick) => format!("{prefix} от {nick}"),
@@ -271,11 +269,7 @@ pub fn parse_comment(raw_comment: &str, expected_prefix: Option<&str>) -> Parsed
     }
 
     if let Some((left, right)) = split_dash_separator(rest) {
-        let msg = if left.is_empty() {
-            right
-        } else {
-            rest
-        };
+        let msg = if left.is_empty() { right } else { rest };
         let message = if msg.is_empty() {
             None
         } else {
@@ -324,7 +318,10 @@ mod tests {
         };
 
         let f1 = format_comment(Some("Вася"), Some("На кофе!"), &opts);
-        assert_eq!(f1.text, "Благотворительный донат [Подарок] от Вася - На кофе!");
+        assert_eq!(
+            f1.text,
+            "Благотворительный донат [Подарок] от Вася - На кофе!"
+        );
         assert!(!f1.truncated);
 
         let f2 = format_comment(Some("Вася"), None, &opts);

@@ -116,7 +116,7 @@ jobs:
           scp $SSH_OPTS infra/docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/opt/didonate/docker-compose.prod.yml"
 
           if [ "$HAS_API_IMAGE" = "true" ] && [ "$HAS_WEB_IMAGE" = "true" ]; then
-            printf '%s' "$GHCR_TOKEN" | ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GHCR_ACTOR' --password-stdin && cd /opt/didonate && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d"
+            printf '%s' "$GHCR_TOKEN" | ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GHCR_ACTOR' --password-stdin && cd /opt/didonate && if docker compose version >/dev/null 2>&1; then COMPOSE='docker compose'; else COMPOSE='docker-compose'; fi && \$COMPOSE -f docker-compose.prod.yml pull && \$COMPOSE -f docker-compose.prod.yml up -d"
             DEPLOY_MODE="Containers updated (api + web)"
           else
             DEPLOY_MODE="Placeholder & docker-compose synced (waiting for Phase 1 Dockerfiles)"

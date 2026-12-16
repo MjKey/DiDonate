@@ -68,7 +68,7 @@ pub fn luhn_check(digits: &str) -> bool {
         sum += d;
         double = !double;
     }
-    sum % 10 == 0
+    sum.is_multiple_of(10)
 }
 
 pub fn detect_payment_system(digits: &str) -> PaymentSystem {
@@ -104,7 +104,7 @@ pub fn detect_payment_system(digits: &str) -> PaymentSystem {
 pub fn format_card_groups(digits: &str) -> String {
     let mut out = String::with_capacity(digits.len() + digits.len() / 4);
     for (idx, ch) in digits.chars().enumerate() {
-        if idx > 0 && idx % 4 == 0 {
+        if idx > 0 && idx.is_multiple_of(4) {
             out.push(' ');
         }
         out.push(ch);
@@ -205,7 +205,10 @@ mod tests {
 
     #[test]
     fn rejects_empty_and_non_digits() {
-        assert_eq!(validate_card("   ").unwrap_err(), CoreError::EmptyCardNumber);
+        assert_eq!(
+            validate_card("   ").unwrap_err(),
+            CoreError::EmptyCardNumber
+        );
         assert_eq!(
             validate_card("---").unwrap_err(),
             CoreError::EmptyCardNumber

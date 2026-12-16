@@ -29,9 +29,13 @@ fn build_cors_layer() -> CorsLayer {
         .parse::<HeaderValue>()
         .unwrap_or_else(|_| HeaderValue::from_static("https://di.mjkey.ru"));
 
-    CorsLayer::new()
-        .allow_origin(parsed_origin)
-        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
+    CorsLayer::new().allow_origin(parsed_origin).allow_methods([
+        Method::GET,
+        Method::POST,
+        Method::PUT,
+        Method::PATCH,
+        Method::DELETE,
+    ])
 }
 
 pub fn build_router() -> Router {
