@@ -206,7 +206,10 @@ async fn load_me_data(state: &AppState, user_id: Uuid) -> Result<MeResponse, Api
     .await
     .map_err(|_| ApiError::Internal)?;
 
-    let payment_methods = rows.into_iter().map(CabinetPaymentMethodDto::from).collect();
+    let payment_methods = rows
+        .into_iter()
+        .map(CabinetPaymentMethodDto::from)
+        .collect();
     Ok(MeResponse {
         user,
         page,

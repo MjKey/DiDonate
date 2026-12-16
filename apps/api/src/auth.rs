@@ -333,8 +333,7 @@ pub async fn twitch_callback(
 
     tx.commit().await.map_err(|_| ApiError::Internal)?;
 
-    let cookie_str =
-        build_session_cookie(&session_token, session_ttl_secs, state.config.secure_cookies);
+    let cookie_str = build_session_cookie(&session_token, session_ttl_secs, state.config.secure_cookies);
     let cookie_val = HeaderValue::from_str(&cookie_str).map_err(|_| ApiError::Internal)?;
     let redirect_target = format!("{}/dashboard", state.config.public_origin);
 
@@ -343,10 +342,7 @@ pub async fn twitch_callback(
     Ok(response)
 }
 
-pub async fn logout(
-    State(state): State<AppState>,
-    auth: AuthUser,
-) -> Result<Response, ApiError> {
+pub async fn logout(State(state): State<AppState>, auth: AuthUser) -> Result<Response, ApiError> {
     sqlx::query("DELETE FROM sessions WHERE id = $1")
         .bind(auth.session_id)
         .execute(&state.db)

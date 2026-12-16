@@ -12,8 +12,7 @@ pub struct AppConfig {
 
 impl AppConfig {
     pub fn from_env() -> Result<Self, String> {
-        let listen_addr =
-            env::var("API_LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:3111".to_owned());
+        let listen_addr = env::var("API_LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:3111".to_owned());
         let database_url = env::var("DATABASE_URL")
             .map_err(|_| "DATABASE_URL environment variable is required".to_owned())?;
         let public_origin = env::var("PUBLIC_ORIGIN")

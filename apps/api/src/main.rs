@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE};
 use axum::http::{HeaderValue, Method};
-use axum::routing::{delete, get, patch, post, put};
+use axum::routing::{get, patch, post, put};
 use axum::Router;
 use sqlx::postgres::PgPoolOptions;
 use tower_http::cors::CorsLayer;
@@ -58,7 +58,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/logout-all", post(auth::logout_all))
         .route("/api/v1/me", get(cabinet::get_me))
         .route("/api/v1/me/page", put(cabinet::update_page))
-        .route("/api/v1/me/payment-methods", post(cabinet::create_payment_method))
+        .route(
+            "/api/v1/me/payment-methods",
+            post(cabinet::create_payment_method),
+        )
         .route(
             "/api/v1/me/payment-methods/reorder",
             put(cabinet::reorder_payment_methods),
