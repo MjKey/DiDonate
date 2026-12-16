@@ -335,13 +335,25 @@ pub async fn twitch_callback(
 
     tx.commit().await.map_err(|_| ApiError::Internal)?;
 
+    let mode_row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT card_storage_mode FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|_| ApiError::Internal)?;
+    let has_storage_mode = mode_row.is_some_and(|(mode,)| mode.is_some());
+
     let cookie_str = build_session_cookie(
         &session_token,
         session_ttl_secs,
         state.config.secure_cookies,
     );
     let cookie_val = HeaderValue::from_str(&cookie_str).map_err(|_| ApiError::Internal)?;
-    let redirect_target = format!("{}/dashboard", state.config.public_origin);
+    let redirect_target = if has_storage_mode {
+        format!("{}/dashboard", state.config.public_origin)
+    } else {
+        format!("{}/onboarding/storage", state.config.public_origin)
+    };
 
     let mut response = (StatusCode::FOUND, Redirect::to(&redirect_target)).into_response();
     response.headers_mut().insert(SET_COOKIE, cookie_val);

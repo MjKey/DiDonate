@@ -1,9 +1,12 @@
+export type CardStorageMode = "server" | "app_only";
+
 export interface UserProfile {
   id: string;
   twitch_login: string;
   display_name: string;
   avatar_url: string | null;
   slug: string;
+  card_storage_mode: CardStorageMode | null;
   created_at: string;
 }
 
@@ -86,6 +89,7 @@ export interface PublicPaymentMethod {
 export interface PublicPageResponse {
   streamer: PublicStreamer;
   page: PublicPageSettings;
+  online: boolean;
   payment_methods: PublicPaymentMethod[];
 }
 

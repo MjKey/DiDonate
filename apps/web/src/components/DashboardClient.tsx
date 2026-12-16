@@ -240,6 +240,34 @@ export function DashboardClient() {
     setAuditLogs([]);
   }
 
+  async function handleChangeStorageMode(mode: "server" | "app_only") {
+    const confirmed = window.confirm(
+      mode === "app_only"
+        ? "Перейти в режим «Только через приложение»? Сервер перестанет хранить номера карт. Пока приложение выключено, страница доната будет показывать «Стример не в сети»."
+        : "Перейти в режим «На сервере»? Номера карт снова будут храниться в базе данных сервера. Карты нужно будет добавить на сайте заново."
+    );
+    if (!confirmed) return;
+    const res = await fetch("/api/v1/me/storage-mode", {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode }),
+    });
+    const json = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setNotice({ type: "err", text: json.error ?? "Не удалось изменить режим хранения карт" });
+      return;
+    }
+    setNotice({
+      type: "ok",
+      text:
+        mode === "app_only"
+          ? "Режим хранения карт изменён: только через приложение"
+          : "Режим хранения карт изменён: на сервере",
+    });
+    await loadAll();
+  }
+
   async function handleCopyPublicUrl() {
     if (!publicUrl) return;
     try {
@@ -291,6 +319,14 @@ export function DashboardClient() {
     );
   }
 
+  const storageMode = me.user.card_storage_mode;
+  const storageModeLabel =
+    storageMode === "server"
+      ? "На сервере"
+      : storageMode === "app_only"
+        ? "Только через приложение"
+        : "не выбран";
+
   return (
     <main className="mx-auto max-w-5xl px-5 py-8">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
@@ -334,6 +370,25 @@ export function DashboardClient() {
         </div>
       </header>
 
+      {storageMode === null && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+          <div>
+            <div className="text-sm font-semibold text-amber-100">
+              Выберите, как хранить карты
+            </div>
+            <p className="mt-1 text-xs text-amber-200/80">
+              Пока режим хранения не выбран, ваша страница доната не публикуется.
+            </p>
+          </div>
+          <Link
+            href="/onboarding/storage"
+            className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+          >
+            Выбрать режим
+          </Link>
+        </div>
+      )}
+
       <nav className="mb-6 flex flex-wrap gap-2">
         {[
           { id: "cards" as const, label: `Банки и карты (${me.payment_methods.length})` },
@@ -368,7 +423,38 @@ export function DashboardClient() {
         </div>
       )}
 
-      {tab === "cards" && (
+      {tab === "cards" && storageMode === null && (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center">
+          <h2 className="text-base font-semibold text-white">Сначала выберите режим хранения</h2>
+          <p className="mt-2 text-sm text-slate-400">
+            От этого зависит, где будут храниться номера карт: на сервере или только в приложении.
+          </p>
+          <Link
+            href="/onboarding/storage"
+            className="mt-4 inline-block rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+          >
+            Выбрать режим
+          </Link>
+        </div>
+      )}
+
+      {tab === "cards" && storageMode === "app_only" && (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center">
+          <h2 className="text-base font-semibold text-white">
+            Карты хранятся только в приложении
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-400">
+            Сервер не хранит номера карт в этом режиме. Реквизиты добавляются в десктопном
+            приложении DiDonate и публикуются на странице, пока приложение запущено. Пока
+            приложение выключено, страница показывает «Стример сейчас не в сети».
+          </p>
+          <p className="mt-2 text-xs text-slate-500">
+            Поддержка добавления карт в приложении появится в следующих обновлениях.
+          </p>
+        </div>
+      )}
+
+      {tab === "cards" && storageMode === "server" && (
         <div className="grid gap-6 lg:grid-cols-5">
           <form
             onSubmit={handleAddCard}
@@ -689,6 +775,63 @@ export function DashboardClient() {
 
       {tab === "security" && (
         <div className="space-y-5">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+            <h2 className="text-base font-semibold text-white">Хранение номеров карт</h2>
+            <p className="mt-1 text-sm text-slate-300">
+              Текущий режим: <strong className="text-white">{storageModeLabel}</strong>
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              {storageMode === "server" &&
+                "Номера карт хранятся в базе данных сервера, поэтому страница доната работает даже при выключенном приложении."}
+              {storageMode === "app_only" &&
+                "Номеров карт нет в базе данных сервера: они хранятся на вашем ПК и передаются в оперативную память сервера, пока приложение запущено."}
+              {storageMode === null &&
+                "Режим ещё не выбран. Пока он не выбран, страница доната не публикуется."}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              {storageMode === null && (
+                <Link
+                  href="/onboarding/storage"
+                  className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                >
+                  Выбрать режим
+                </Link>
+              )}
+              {storageMode === "server" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleChangeStorageMode("app_only")}
+                    disabled={me.payment_methods.length > 0}
+                    className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Перейти на «Только через приложение»
+                  </button>
+                  {me.payment_methods.length > 0 && (
+                    <span className="text-xs text-slate-400">
+                      Чтобы убрать карты с сервера, нужно подтверждение из приложения — оно
+                      появится в обновлении с поддержкой этого режима.
+                    </span>
+                  )}
+                </>
+              )}
+              {storageMode === "app_only" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleChangeStorageMode("server")}
+                    className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500"
+                  >
+                    Перейти на «На сервере»
+                  </button>
+                  <span className="text-xs text-slate-400">
+                    В режиме «На сервере» карты нужно будет добавить на сайте заново.
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <div>
               <h2 className="text-base font-semibold text-white">Активные сессии</h2>

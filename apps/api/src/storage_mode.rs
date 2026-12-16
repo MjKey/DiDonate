@@ -1,0 +1,193 @@
+use std::time::Duration;
+
+use axum::extract::State;
+use axum::http::HeaderMap;
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::cookies::AuthUser;
+use crate::error::ApiError;
+use crate::rate_limit::client_ip_from_headers;
+use crate::state::AppState;
+
+pub const MODE_SERVER: &str = "server";
+pub const MODE_APP_ONLY: &str = "app_only";
+
+fn normalize_mode(raw: &str) -> Result<&'static str, ApiError> {
+    match raw.trim() {
+        MODE_SERVER => Ok(MODE_SERVER),
+        MODE_APP_ONLY => Ok(MODE_APP_ONLY),
+        _ => Err(ApiError::bad_request(
+            "invalid_storage_mode",
+            "Режим хранения должен быть «server» или «app_only»",
+        )),
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct StorageModeResponse {
+    pub card_storage_mode: Option<String>,
+    pub payment_methods_count: i64,
+    pub can_switch_to_app_only: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateStorageModeRequest {
+    pub mode: String,
+}
+
+fn build_response(mode: Option<String>, payment_methods_count: i64) -> StorageModeResponse {
+    StorageModeResponse {
+        card_storage_mode: mode,
+        payment_methods_count,
+        can_switch_to_app_only: payment_methods_count == 0,
+    }
+}
+
+pub async fn get_storage_mode(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<StorageModeResponse>, ApiError> {
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT card_storage_mode FROM users WHERE id = $1")
+            .bind(auth.user_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|_| ApiError::Internal)?;
+    let mode = row.ok_or(ApiError::Internal)?.0;
+
+    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM payment_methods WHERE user_id = $1")
+        .bind(auth.user_id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+
+    Ok(Json(build_response(mode, count.0)))
+}
+
+pub async fn update_storage_mode(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: HeaderMap,
+    Json(body): Json<UpdateStorageModeRequest>,
+) -> Result<Json<StorageModeResponse>, ApiError> {
+    let ip = client_ip_from_headers(&headers);
+    state
+        .rate_limiter
+        .check(&format!("write:{ip}"), 60, Duration::from_secs(60))?;
+
+    let target = normalize_mode(&body.mode)?;
+
+    let mut tx = state.db.begin().await.map_err(|_| ApiError::Internal)?;
+
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT card_storage_mode FROM users WHERE id = $1 FOR UPDATE")
+            .bind(auth.user_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|_| ApiError::Internal)?;
+    let current = row.ok_or(ApiError::Internal)?.0;
+
+    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM payment_methods WHERE user_id = $1")
+        .bind(auth.user_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+
+    if current.as_deref() == Some(target) {
+        tx.commit().await.map_err(|_| ApiError::Internal)?;
+        return Ok(Json(build_response(current, count.0)));
+    }
+
+    if target == MODE_APP_ONLY && count.0 > 0 {
+        return Err(ApiError::conflict(
+            "app_confirmation_required",
+            "Чтобы перейти в режим «Только через приложение», подтвердите в приложении, \
+             что оно получило все карты",
+        ));
+    }
+
+    sqlx::query("UPDATE users SET card_storage_mode = $2, updated_at = now() WHERE id = $1")
+        .bind(auth.user_id)
+        .bind(target)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+
+    let meta = json!({
+        "mode": target,
+        "previous": current,
+    });
+    sqlx::query(
+        "INSERT INTO audit_logs (user_id, action, meta_json) \
+         VALUES ($1, 'storage_mode.change', $2)",
+    )
+    .bind(auth.user_id)
+    .bind(meta)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::Internal)?;
+
+    tx.commit().await.map_err(|_| ApiError::Internal)?;
+
+    Ok(Json(build_response(Some(target.to_owned()), count.0)))
+}
+
+/// Locks the user's storage mode inside an existing transaction and returns it.
+pub async fn lock_storage_mode(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: Uuid,
+) -> Result<Option<String>, ApiError> {
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT card_storage_mode FROM users WHERE id = $1 FOR UPDATE")
+            .bind(user_id)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(|_| ApiError::Internal)?;
+    Ok(row.ok_or(ApiError::Internal)?.0)
+}
+
+/// Cards added through the website are only allowed in `server` storage mode.
+pub fn ensure_can_store_cards_on_server(mode: Option<&str>) -> Result<(), ApiError> {
+    match mode {
+        Some(MODE_SERVER) => Ok(()),
+        None => Err(ApiError::conflict(
+            "storage_mode_required",
+            "Сначала выберите, как хранить карты, на странице настройки режима",
+        )),
+        _ => Err(ApiError::conflict(
+            "storage_mode_app_only",
+            "В режиме «Только через приложение» карты добавляются в приложении",
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_mode_accepts_only_known_modes() {
+        assert_eq!(normalize_mode("server").unwrap(), MODE_SERVER);
+        assert_eq!(normalize_mode(" app_only ").unwrap(), MODE_APP_ONLY);
+        assert!(normalize_mode("local").is_err());
+        assert!(normalize_mode("").is_err());
+    }
+
+    #[test]
+    fn card_storage_guard_enforces_choice_and_mode() {
+        assert!(ensure_can_store_cards_on_server(Some(MODE_SERVER)).is_ok());
+        assert!(ensure_can_store_cards_on_server(None).is_err());
+        assert!(ensure_can_store_cards_on_server(Some(MODE_APP_ONLY)).is_err());
+    }
+
+    #[test]
+    fn switching_without_cards_is_allowed() {
+        let resp = build_response(Some(MODE_SERVER.to_owned()), 0);
+        assert!(resp.can_switch_to_app_only);
+        let resp = build_response(Some(MODE_SERVER.to_owned()), 2);
+        assert!(!resp.can_switch_to_app_only);
+    }
+}

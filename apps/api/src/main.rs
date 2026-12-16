@@ -6,6 +6,7 @@ mod error;
 mod public;
 mod rate_limit;
 mod state;
+mod storage_mode;
 mod validation;
 
 use std::net::SocketAddr;
@@ -57,6 +58,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/logout-all", post(auth::logout_all))
         .route("/api/v1/me", get(cabinet::get_me))
+        .route(
+            "/api/v1/me/storage-mode",
+            get(storage_mode::get_storage_mode).put(storage_mode::update_storage_mode),
+        )
         .route("/api/v1/me/page", put(cabinet::update_page))
         .route(
             "/api/v1/me/payment-methods",

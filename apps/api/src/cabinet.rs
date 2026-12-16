@@ -17,6 +17,7 @@ use crate::cookies::AuthUser;
 use crate::error::ApiError;
 use crate::rate_limit::client_ip_from_headers;
 use crate::state::AppState;
+use crate::storage_mode;
 use crate::validation::validate_slug;
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -26,6 +27,7 @@ pub struct UserProfileDto {
     pub display_name: String,
     pub avatar_url: Option<String>,
     pub slug: String,
+    pub card_storage_mode: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
@@ -178,7 +180,7 @@ pub struct AuditLogEntryDto {
 
 async fn load_me_data(state: &AppState, user_id: Uuid) -> Result<MeResponse, ApiError> {
     let user: UserProfileDto = sqlx::query_as(
-        "SELECT id, twitch_login, display_name, avatar_url, slug, created_at \
+        "SELECT id, twitch_login, display_name, avatar_url, slug, card_storage_mode, created_at \
          FROM users WHERE id = $1",
     )
     .bind(user_id)
@@ -378,6 +380,9 @@ pub async fn create_payment_method(
     let is_enabled = body.is_enabled.unwrap_or(true);
 
     let mut tx = state.db.begin().await.map_err(|_| ApiError::Internal)?;
+
+    let current_mode = storage_mode::lock_storage_mode(&mut tx, auth.user_id).await?;
+    storage_mode::ensure_can_store_cards_on_server(current_mode.as_deref())?;
 
     let count_row: (i64,) =
         sqlx::query_as("SELECT COUNT(*) FROM payment_methods WHERE user_id = $1")

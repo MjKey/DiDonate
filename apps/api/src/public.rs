@@ -1,6 +1,9 @@
 use std::str::FromStr;
 
 use axum::extract::{Path, State};
+use axum::http::header::CACHE_CONTROL;
+use axum::http::HeaderValue;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use donate_core::{
     all_banks, detect_payment_system, find_bank, format_card_groups, BankCode, BankDto,
@@ -12,6 +15,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::state::AppState;
+use crate::storage_mode::MODE_SERVER;
 
 #[derive(Debug, sqlx::FromRow)]
 struct PublicPageRow {
@@ -28,6 +32,7 @@ struct PublicPageRow {
     preset_amounts_json: Value,
     max_nick_len: i16,
     max_msg_len: i16,
+    card_storage_mode: Option<String>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -78,6 +83,7 @@ pub struct PublicPaymentMethodDto {
 pub struct PublicPageResponse {
     pub streamer: PublicStreamerDto,
     pub page: PublicPageSettingsDto,
+    pub online: bool,
     pub payment_methods: Vec<PublicPaymentMethodDto>,
 }
 
@@ -97,7 +103,7 @@ pub async fn list_banks() -> Json<BanksResponse> {
 pub async fn get_public_page(
     State(state): State<AppState>,
     Path(slug): Path<String>,
-) -> Result<Json<PublicPageResponse>, ApiError> {
+) -> Result<Response, ApiError> {
     let clean_slug = slug.trim().to_ascii_lowercase();
     if clean_slug.is_empty() {
         return Err(ApiError::NotFound("Страница не найдена"));
@@ -106,10 +112,11 @@ pub async fn get_public_page(
     let row: Option<PublicPageRow> = sqlx::query_as(
         "SELECT u.id AS user_id, u.twitch_login, u.display_name, u.avatar_url, u.slug, \
          p.title, p.description, p.theme_json, p.comment_prefix, p.min_amount_hint, \
-         p.preset_amounts_json, p.max_nick_len, p.max_msg_len \
+         p.preset_amounts_json, p.max_nick_len, p.max_msg_len, u.card_storage_mode \
          FROM users u \
          JOIN donation_pages p ON p.user_id = u.id \
-         WHERE LOWER(u.slug) = $1 AND p.is_published = true",
+         WHERE LOWER(u.slug) = $1 AND p.is_published = true \
+           AND u.card_storage_mode IS NOT NULL",
     )
     .bind(&clean_slug)
     .fetch_optional(&state.db)
@@ -118,16 +125,24 @@ pub async fn get_public_page(
 
     let page_row = row.ok_or(ApiError::NotFound("Страница доната не найдена"))?;
 
-    let card_rows: Vec<PublicCardRow> = sqlx::query_as(
-        "SELECT id, bank_code, custom_bank_name, card_number, recipient_name \
-         FROM payment_methods \
-         WHERE user_id = $1 AND is_enabled = true \
-         ORDER BY sort_order ASC, created_at ASC",
-    )
-    .bind(page_row.user_id)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|_| ApiError::Internal)?;
+    // In `app_only` mode card details live only in the desktop app's RAM snapshot
+    // (relay shipped with Phase 1.5.3). Until a live snapshot exists the page is offline.
+    let online = page_row.card_storage_mode.as_deref() == Some(MODE_SERVER);
+
+    let card_rows: Vec<PublicCardRow> = if online {
+        sqlx::query_as(
+            "SELECT id, bank_code, custom_bank_name, card_number, recipient_name \
+             FROM payment_methods \
+             WHERE user_id = $1 AND is_enabled = true \
+             ORDER BY sort_order ASC, created_at ASC",
+        )
+        .bind(page_row.user_id)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|_| ApiError::Internal)?
+    } else {
+        Vec::new()
+    };
 
     let payment_methods = card_rows
         .into_iter()
@@ -166,7 +181,7 @@ pub async fn get_public_page(
         })
         .collect();
 
-    Ok(Json(PublicPageResponse {
+    let body = PublicPageResponse {
         streamer: PublicStreamerDto {
             twitch_login: page_row.twitch_login,
             display_name: page_row.display_name,
@@ -183,6 +198,13 @@ pub async fn get_public_page(
             max_nick_len: page_row.max_nick_len,
             max_msg_len: page_row.max_msg_len,
         },
+        online,
         payment_methods,
-    }))
+    };
+
+    let mut response = Json(body).into_response();
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(response)
 }

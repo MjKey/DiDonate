@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_COMMENT_PREFIX,
@@ -15,6 +16,7 @@ interface DonatePageClientProps {
 }
 
 export function DonatePageClient({ data }: DonatePageClientProps) {
+  const router = useRouter();
   const { streamer, page, payment_methods: methods } = data;
   const accent = page.theme_json?.accent || "#7C5CFF";
 
@@ -103,6 +105,54 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
     } catch {
       // Clipboard API requires secure context or user gesture.
     }
+  }
+
+  // Re-fetch fresh page data so stale card details are dropped if the streamer goes offline.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      router.refresh();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  if (data.online === false) {
+    return (
+      <main className="mx-auto max-w-xl px-5 py-16 text-center">
+        <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
+          {streamer.avatar_url && (
+            <img
+              src={streamer.avatar_url}
+              alt={streamer.display_name}
+              className="mx-auto mb-3 h-14 w-14 rounded-full border-2"
+              style={{ borderColor: accent }}
+              referrerPolicy="no-referrer"
+            />
+          )}
+          <h1 className="text-2xl font-bold text-white">{page.title}</h1>
+          <div className="mt-1 text-xs text-slate-400">@{streamer.twitch_login}</div>
+          <p className="mt-4 text-sm text-slate-300">
+            {mobileMode
+              ? "Стример вышел из сети. Номер карты сейчас недоступен."
+              : "Стример сейчас не в сети, загляните позже."}
+          </p>
+          <div className="mt-6 flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
+            >
+              Обновить страницу
+            </button>
+            <Link
+              href="/"
+              className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300"
+            >
+              На главную DiDonate
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   if (methods.length === 0) {
