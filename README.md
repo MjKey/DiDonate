@@ -76,3 +76,4 @@
   4. [docs/04-DESKTOP-AND-BANKS.md](docs/04-DESKTOP-AND-BANKS.md) — Архитектура Rust-клиента, двухконтурный парсинг банков, Baseline Sync, дедупликация и матрица банков.
   5. [docs/05-WIDGETS-AND-INTEGRATIONS.md](docs/05-WIDGETS-AND-INTEGRATIONS.md) — Локальный OBS-сервер, AlertBox, TTS, цели сбора, модерация и интеграция с DonationAlerts API.
   6. [docs/06-DATABASE-AND-API.md](docs/06-DATABASE-AND-API.md) — Схемы PostgreSQL и SQLite/SQLCipher, REST API, Tauri IPC команды и OBS WebSocket протокол.
+  7. [docs/07-CARD-STORAGE-MODES.md](docs/07-CARD-STORAGE-MODES.md) — Режимы хранения карт: на сервере или только в запущенном приложении.
