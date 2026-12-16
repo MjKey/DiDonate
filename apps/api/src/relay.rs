@@ -260,6 +260,19 @@ enum ClientFrame {
     Close,
 }
 
+fn error_parts(err: ApiError) -> (&'static str, String) {
+    match err {
+        ApiError::BadRequest(code, msg) => (code, msg),
+        ApiError::Conflict(code, msg) => (code, msg),
+        ApiError::Forbidden(msg) => ("forbidden", msg.to_owned()),
+        ApiError::Unauthorized(msg) => ("unauthorized", msg.to_owned()),
+        _ => (
+            "invalid_snapshot",
+            "Некорректный снимок реквизитов".to_owned(),
+        ),
+    }
+}
+
 async fn send_json(socket: &mut WebSocket, value: Value) -> bool {
     socket
         .send(Message::Text(value.to_string().into()))
@@ -457,7 +470,7 @@ mod tests {
     fn store_kicks_previous_connection_and_expires_snapshots() {
         let store = RelayStore::default();
         let user_id = Uuid::new_v4();
-        let (tx1, mut rx1) = watch::channel(false);
+        let (tx1, rx1) = watch::channel(false);
         let conn1 = store.register(user_id, tx1);
         let cards = validate_cards(vec![sample_input("2202 2012 3456 7895", 0)]).unwrap();
         assert!(store.update_snapshot(user_id, conn1, cards.clone()));
