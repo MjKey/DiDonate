@@ -333,7 +333,11 @@ pub async fn twitch_callback(
 
     tx.commit().await.map_err(|_| ApiError::Internal)?;
 
-    let cookie_str = build_session_cookie(&session_token, session_ttl_secs, state.config.secure_cookies);
+    let cookie_str = build_session_cookie(
+        &session_token,
+        session_ttl_secs,
+        state.config.secure_cookies,
+    );
     let cookie_val = HeaderValue::from_str(&cookie_str).map_err(|_| ApiError::Internal)?;
     let redirect_target = format!("{}/dashboard", state.config.public_origin);
 
