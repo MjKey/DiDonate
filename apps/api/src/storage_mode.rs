@@ -73,7 +73,10 @@ async fn can_switch_to_app_only(
     .fetch_all(&state.db)
     .await
     .map_err(|_| ApiError::Internal)?;
-    Ok(relay::snapshot_matches_server_cards(&snapshot, &server_cards))
+    Ok(relay::snapshot_matches_server_cards(
+        &snapshot,
+        &server_cards,
+    ))
 }
 
 pub async fn get_storage_mode(
@@ -133,7 +136,9 @@ pub async fn update_storage_mode(
         tx.commit().await.map_err(|_| ApiError::Internal)?;
         let app_online = state.relay.get_snapshot(auth.user_id).is_some();
         let can_switch = can_switch_to_app_only(&state, auth.user_id, count.0).await?;
-        return Ok(Json(build_response(current, count.0, can_switch, app_online)));
+        return Ok(Json(build_response(
+            current, count.0, can_switch, app_online,
+        )));
     }
 
     let mut deleted_cards = 0i64;
@@ -201,11 +206,7 @@ pub async fn update_storage_mode(
         state.relay.clear_snapshot(auth.user_id);
     }
 
-    let remaining_count = if target == MODE_APP_ONLY {
-        0
-    } else {
-        count.0
-    };
+    let remaining_count = if target == MODE_APP_ONLY { 0 } else { count.0 };
     let app_online = state.relay.get_snapshot(auth.user_id).is_some();
     let can_switch = can_switch_to_app_only(&state, auth.user_id, remaining_count).await?;
     Ok(Json(build_response(

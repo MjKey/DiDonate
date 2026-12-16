@@ -57,7 +57,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/public/pages/{slug}", get(public::get_public_page))
         .route("/api/v1/auth/twitch", get(auth::twitch_start))
         .route("/api/v1/auth/twitch/callback", get(auth::twitch_callback))
-        .route("/api/v1/auth/desktop/exchange", post(auth::desktop_exchange))
+        .route(
+            "/api/v1/auth/desktop/exchange",
+            post(auth::desktop_exchange),
+        )
         .route("/api/v1/relay/ws", get(relay::relay_ws))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/logout-all", post(auth::logout_all))

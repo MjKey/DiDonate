@@ -636,13 +636,11 @@ pub async fn import_payment_methods(
         .map_err(|_| ApiError::Internal)?;
     }
 
-    sqlx::query(
-        "UPDATE users SET card_storage_mode = 'server', updated_at = now() WHERE id = $1",
-    )
-    .bind(auth.user_id)
-    .execute(&mut *tx)
-    .await
-    .map_err(|_| ApiError::Internal)?;
+    sqlx::query("UPDATE users SET card_storage_mode = 'server', updated_at = now() WHERE id = $1")
+        .bind(auth.user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
 
     let meta = json!({
         "mode": storage_mode::MODE_SERVER,

@@ -502,6 +502,9 @@ mod tests {
         let server = vec![key(true), key(true)];
         assert!(snapshot_matches_server_cards(&cards, &server));
         assert!(!snapshot_matches_server_cards(&cards, &server[..1]));
-        assert!(!snapshot_matches_server_cards(&cards, &[key(true), key(false)]));
+        assert!(!snapshot_matches_server_cards(
+            &cards,
+            &[key(true), key(false)]
+        ));
     }
 }
