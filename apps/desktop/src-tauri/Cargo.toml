@@ -10,9 +10,23 @@ description = "DiDonate desktop client for streamers (Tauri v2)."
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+axum.workspace = true
 bank-adapters = { path = "../../../crates/bank-adapters" }
+chrono.workspace = true
 donate-core = { path = "../../../crates/donate-core" }
+futures-util = "0.3"
 integrations = { path = "../../../crates/integrations" }
+open = "5"
+rand.workspace = true
+reqwest.workspace = true
+rusqlite = { version = "0.32", features = ["bundled-sqlcipher-vendored-openssl"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tauri = { version = "2", features = [] }
+tokio.workspace = true
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
