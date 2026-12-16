@@ -51,7 +51,7 @@
 **A → B (убрать карты с сервера):**
 1. ЛК требует, чтобы приложение было запущено и подтвердило, что **получило** все карты (локальная копия сохранена и зашифрована).
 2. Пользователь подтверждает действие.
-3. Сервер выполняет `UPDATE payment_methods SET card_number = NULL`, а затем удаляет сами записи. Запись в `audit_logs`: `storage_mode.change` и `mode: app_only`, **без номеров**.
+3. Сервер удаляет записи из `payment_methods`. Запись в `audit_logs`: `storage_mode.change` и `mode: app_only`, **без номеров**.
 4. Если приложения нет или оно не подтвердило получение, смена блокируется: иначе карты бы потерялись.
 
 **B → A (разрешить хранение):**
@@ -64,6 +64,9 @@
 - `users.card_storage_mode TEXT NULL CHECK (card_storage_mode IN ('server','app_only'))`.
 - `payment_methods.card_number` остаётся `NOT NULL` и используется только в режиме `server`. В режиме B записей в таблице нет.
 - В `audit_logs` добавляются действия `storage_mode.change` и `relay.connect` (без номеров карт).
+
+Миграция `0003_desktop_auth_codes.sql`:
+- `desktop_auth_codes` хранит только SHA-256 хэш одноразового кода (TTL 2 минуты), который desktop-приложение обменивает на Bearer-токен сессии.
 
 Новые эндпоинты API:
 - `GET/PUT /api/v1/me/storage-mode`

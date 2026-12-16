@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::cookies::AuthUser;
 use crate::error::ApiError;
 use crate::rate_limit::client_ip_from_headers;
+use crate::relay::{self, ServerCardKey};
 use crate::state::AppState;
 
 pub const MODE_SERVER: &str = "server";
@@ -31,6 +32,7 @@ pub struct StorageModeResponse {
     pub card_storage_mode: Option<String>,
     pub payment_methods_count: i64,
     pub can_switch_to_app_only: bool,
+    pub app_online: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -38,12 +40,40 @@ pub struct UpdateStorageModeRequest {
     pub mode: String,
 }
 
-fn build_response(mode: Option<String>, payment_methods_count: i64) -> StorageModeResponse {
+fn build_response(
+    mode: Option<String>,
+    payment_methods_count: i64,
+    can_switch_to_app_only: bool,
+    app_online: bool,
+) -> StorageModeResponse {
     StorageModeResponse {
         card_storage_mode: mode,
         payment_methods_count,
-        can_switch_to_app_only: payment_methods_count == 0,
+        can_switch_to_app_only,
+        app_online,
     }
+}
+
+async fn can_switch_to_app_only(
+    state: &AppState,
+    user_id: Uuid,
+    payment_methods_count: i64,
+) -> Result<bool, ApiError> {
+    if payment_methods_count == 0 {
+        return Ok(true);
+    }
+    let Some(snapshot) = state.relay.get_snapshot(user_id) else {
+        return Ok(false);
+    };
+    let server_cards: Vec<ServerCardKey> = sqlx::query_as(
+        "SELECT bank_code, custom_bank_name, card_number, recipient_name, is_enabled \
+         FROM payment_methods WHERE user_id = $1",
+    )
+    .bind(user_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| ApiError::Internal)?;
+    Ok(relay::snapshot_matches_server_cards(&snapshot, &server_cards))
 }
 
 pub async fn get_storage_mode(
@@ -64,7 +94,10 @@ pub async fn get_storage_mode(
         .await
         .map_err(|_| ApiError::Internal)?;
 
-    Ok(Json(build_response(mode, count.0)))
+    let app_online = state.relay.get_snapshot(auth.user_id).is_some();
+    let can_switch = can_switch_to_app_only(&state, auth.user_id, count.0).await?;
+
+    Ok(Json(build_response(mode, count.0, can_switch, app_online)))
 }
 
 pub async fn update_storage_mode(
@@ -98,15 +131,39 @@ pub async fn update_storage_mode(
 
     if current.as_deref() == Some(target) {
         tx.commit().await.map_err(|_| ApiError::Internal)?;
-        return Ok(Json(build_response(current, count.0)));
+        let app_online = state.relay.get_snapshot(auth.user_id).is_some();
+        let can_switch = can_switch_to_app_only(&state, auth.user_id, count.0).await?;
+        return Ok(Json(build_response(current, count.0, can_switch, app_online)));
     }
 
+    let mut deleted_cards = 0i64;
     if target == MODE_APP_ONLY && count.0 > 0 {
-        return Err(ApiError::conflict(
-            "app_confirmation_required",
-            "Чтобы перейти в режим «Только через приложение», подтвердите в приложении, \
-             что оно получило все карты",
-        ));
+        let server_cards: Vec<ServerCardKey> = sqlx::query_as(
+            "SELECT bank_code, custom_bank_name, card_number, recipient_name, is_enabled \
+             FROM payment_methods WHERE user_id = $1 ORDER BY sort_order ASC, created_at ASC",
+        )
+        .bind(auth.user_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+
+        let confirmed = state
+            .relay
+            .get_snapshot(auth.user_id)
+            .is_some_and(|cards| relay::snapshot_matches_server_cards(&cards, &server_cards));
+        if !confirmed {
+            return Err(ApiError::conflict(
+                "app_confirmation_required",
+                "Запустите приложение DiDonate, дождитесь синхронизации карт и повторите попытку",
+            ));
+        }
+
+        sqlx::query("DELETE FROM payment_methods WHERE user_id = $1")
+            .bind(auth.user_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| ApiError::Internal)?;
+        deleted_cards = count.0;
     }
 
     sqlx::query("UPDATE users SET card_storage_mode = $2, updated_at = now() WHERE id = $1")
@@ -116,10 +173,18 @@ pub async fn update_storage_mode(
         .await
         .map_err(|_| ApiError::Internal)?;
 
-    let meta = json!({
-        "mode": target,
-        "previous": current,
-    });
+    let meta = if deleted_cards > 0 {
+        json!({
+            "mode": target,
+            "previous": current,
+            "deleted_cards": deleted_cards,
+        })
+    } else {
+        json!({
+            "mode": target,
+            "previous": current,
+        })
+    };
     sqlx::query(
         "INSERT INTO audit_logs (user_id, action, meta_json) \
          VALUES ($1, 'storage_mode.change', $2)",
@@ -132,7 +197,23 @@ pub async fn update_storage_mode(
 
     tx.commit().await.map_err(|_| ApiError::Internal)?;
 
-    Ok(Json(build_response(Some(target.to_owned()), count.0)))
+    if target == MODE_SERVER {
+        state.relay.clear_snapshot(auth.user_id);
+    }
+
+    let remaining_count = if target == MODE_APP_ONLY {
+        0
+    } else {
+        count.0
+    };
+    let app_online = state.relay.get_snapshot(auth.user_id).is_some();
+    let can_switch = can_switch_to_app_only(&state, auth.user_id, remaining_count).await?;
+    Ok(Json(build_response(
+        Some(target.to_owned()),
+        remaining_count,
+        can_switch,
+        app_online,
+    )))
 }
 
 /// Locks the user's storage mode inside an existing transaction and returns it.
@@ -185,9 +266,11 @@ mod tests {
 
     #[test]
     fn switching_without_cards_is_allowed() {
-        let resp = build_response(Some(MODE_SERVER.to_owned()), 0);
+        let resp = build_response(Some(MODE_SERVER.to_owned()), 0, true, false);
         assert!(resp.can_switch_to_app_only);
-        let resp = build_response(Some(MODE_SERVER.to_owned()), 2);
+        assert!(!resp.app_online);
+        let resp = build_response(Some(MODE_SERVER.to_owned()), 2, false, true);
         assert!(!resp.can_switch_to_app_only);
+        assert!(resp.app_online);
     }
 }

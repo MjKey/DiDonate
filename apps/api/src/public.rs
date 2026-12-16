@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::state::AppState;
-use crate::storage_mode::MODE_SERVER;
+use crate::storage_mode::{MODE_APP_ONLY, MODE_SERVER};
 
 #[derive(Debug, sqlx::FromRow)]
 struct PublicPageRow {
@@ -125,12 +125,12 @@ pub async fn get_public_page(
 
     let page_row = row.ok_or(ApiError::NotFound("Страница доната не найдена"))?;
 
-    // In `app_only` mode card details live only in the desktop app's RAM snapshot
-    // (relay shipped with Phase 1.5.3). Until a live snapshot exists the page is offline.
-    let online = page_row.card_storage_mode.as_deref() == Some(MODE_SERVER);
+    let mode = page_row.card_storage_mode.as_deref().unwrap_or_default();
 
-    let card_rows: Vec<PublicCardRow> = if online {
-        sqlx::query_as(
+    // In `app_only` mode card details come only from the desktop app's RAM snapshot
+    // (relay). Without a fresh snapshot the page is offline.
+    let (online, card_rows) = if mode == MODE_SERVER {
+        let rows: Vec<PublicCardRow> = sqlx::query_as(
             "SELECT id, bank_code, custom_bank_name, card_number, recipient_name \
              FROM payment_methods \
              WHERE user_id = $1 AND is_enabled = true \
@@ -139,9 +139,28 @@ pub async fn get_public_page(
         .bind(page_row.user_id)
         .fetch_all(&state.db)
         .await
-        .map_err(|_| ApiError::Internal)?
+        .map_err(|_| ApiError::Internal)?;
+        (true, rows)
+    } else if mode == MODE_APP_ONLY {
+        match state.relay.get_snapshot(page_row.user_id) {
+            Some(cards) => {
+                let rows = cards
+                    .into_iter()
+                    .filter(|card| card.is_enabled)
+                    .map(|card| PublicCardRow {
+                        id: card.id,
+                        bank_code: card.bank_code,
+                        custom_bank_name: card.custom_bank_name,
+                        card_number: card.card_number,
+                        recipient_name: card.recipient_name,
+                    })
+                    .collect();
+                (true, rows)
+            }
+            None => (false, Vec::new()),
+        }
     } else {
-        Vec::new()
+        (false, Vec::new())
     };
 
     let payment_methods = card_rows

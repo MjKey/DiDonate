@@ -22,7 +22,7 @@ repository = "https://github.com/MjKey/DiDonate"
 
 [workspace.dependencies]
 async-trait = "0.1"
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 rand = "0.8"

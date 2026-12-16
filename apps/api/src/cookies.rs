@@ -1,5 +1,5 @@
 use axum::extract::FromRequestParts;
-use axum::http::header::COOKIE;
+use axum::http::header::{AUTHORIZATION, COOKIE};
 use axum::http::request::Parts;
 use axum::http::HeaderMap;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -41,6 +41,20 @@ pub fn extract_cookie(headers: &HeaderMap, target_name: &str) -> Option<String> 
     None
 }
 
+pub fn extract_bearer_token(headers: &HeaderMap) -> Option<String> {
+    let header = headers.get(AUTHORIZATION)?.to_str().ok()?;
+    let trimmed = header.trim();
+    let token = trimmed
+        .strip_prefix("Bearer ")
+        .or_else(|| trimmed.strip_prefix("bearer "))?
+        .trim();
+    if token.is_empty() {
+        None
+    } else {
+        Some(token.to_owned())
+    }
+}
+
 pub fn build_session_cookie(token: &str, max_age_secs: i64, secure: bool) -> String {
     let secure_attr = if secure { "; Secure" } else { "" };
     format!(
@@ -57,12 +71,14 @@ pub fn build_clear_cookie(secure: bool) -> String {
 pub struct AuthUser {
     pub user_id: Uuid,
     pub session_id: Uuid,
+    pub client_kind: String,
 }
 
 #[derive(sqlx::FromRow)]
 struct SessionRow {
     id: Uuid,
     user_id: Uuid,
+    client_kind: String,
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -73,11 +89,13 @@ impl FromRequestParts<AppState> for AuthUser {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let token = extract_cookie(&parts.headers, SESSION_COOKIE_NAME)
+            .or_else(|| extract_bearer_token(&parts.headers))
             .ok_or(ApiError::Unauthorized("Требуется авторизация"))?;
         let token_hash = hash_token(&token);
 
         let row: Option<SessionRow> = sqlx::query_as(
-            "SELECT id, user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()",
+            "SELECT id, user_id, client_kind FROM sessions \
+             WHERE token_hash = $1 AND expires_at > now()",
         )
         .bind(token_hash)
         .fetch_optional(&state.db)
@@ -88,6 +106,7 @@ impl FromRequestParts<AppState> for AuthUser {
         Ok(Self {
             user_id: session.user_id,
             session_id: session.id,
+            client_kind: session.client_kind,
         })
     }
 }
@@ -110,6 +129,19 @@ mod tests {
             Some("tok_123")
         );
         assert_eq!(extract_cookie(&headers, "missing"), None);
+    }
+
+    #[test]
+    fn extracts_bearer_token_from_authorization_header() {
+        let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, HeaderValue::from_static("Bearer tok_abc"));
+        assert_eq!(extract_bearer_token(&headers).as_deref(), Some("tok_abc"));
+
+        headers.insert(AUTHORIZATION, HeaderValue::from_static("Basic xxx"));
+        assert_eq!(extract_bearer_token(&headers), None);
+
+        headers.insert(AUTHORIZATION, HeaderValue::from_static("Bearer   "));
+        assert_eq!(extract_bearer_token(&headers), None);
     }
 
     #[test]

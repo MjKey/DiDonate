@@ -5,6 +5,7 @@ mod cookies;
 mod error;
 mod public;
 mod rate_limit;
+mod relay;
 mod state;
 mod storage_mode;
 mod validation;
@@ -25,6 +26,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::config::AppConfig;
 use crate::rate_limit::RateLimiter;
+use crate::relay::RelayStore;
 use crate::state::AppState;
 
 fn build_cors_layer(public_origin: &str) -> CorsLayer {
@@ -55,6 +57,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/public/pages/{slug}", get(public::get_public_page))
         .route("/api/v1/auth/twitch", get(auth::twitch_start))
         .route("/api/v1/auth/twitch/callback", get(auth::twitch_callback))
+        .route("/api/v1/auth/desktop/exchange", post(auth::desktop_exchange))
+        .route("/api/v1/relay/ws", get(relay::relay_ws))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/logout-all", post(auth::logout_all))
         .route("/api/v1/me", get(cabinet::get_me))
@@ -66,6 +70,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/me/payment-methods",
             post(cabinet::create_payment_method),
+        )
+        .route(
+            "/api/v1/me/payment-methods/import",
+            post(cabinet::import_payment_methods),
         )
         .route(
             "/api/v1/me/payment-methods/reorder",
@@ -114,6 +122,7 @@ async fn main() {
         http,
         config,
         rate_limiter: Arc::new(RateLimiter::default()),
+        relay: Arc::new(RelayStore::default()),
     };
 
     info!(%addr, "starting didonate-api");

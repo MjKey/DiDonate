@@ -160,12 +160,17 @@
 | `GET /health` | Public | Проверка состояния сервиса и БД |
 | `GET /api/v1/banks` | Public | Справочник поддерживаемых банков из `donate-core` |
 | `GET /api/v1/public/pages/:slug` | Public | Публичный профиль, тема и активные карты для доната |
-| `GET /api/v1/auth/twitch` | Public | Редирект на Twitch OAuth 2.0 (PKCE + `state`) |
-| `GET /api/v1/auth/twitch/callback` | Public | Обмен кода, создание сессии (web cookie или desktop token) |
+| `GET /api/v1/auth/twitch` | Public | Редирект на Twitch OAuth 2.0 (PKCE + `state`); для приложения `?client=desktop&redirect_uri=http://127.0.0.1:<port>/callback` |
+| `GET /api/v1/auth/twitch/callback` | Public | Обмен кода, создание сессии (web cookie или одноразовый desktop-код) |
+| `POST /api/v1/auth/desktop/exchange` | Public | Обмен одноразового кода на Bearer-токен desktop-сессии |
+| `GET /api/v1/relay/ws` | Desktop Bearer | WebSocket relay снимка реквизитов (хранится только в RAM) |
 | `POST /api/v1/auth/logout` | Auth | Завершение текущей сессии |
 | `GET /api/v1/me` | Auth | Данные профиля, настройки страницы и список карт |
+| `GET /api/v1/me/storage-mode` | Auth | Текущий режим хранения карт и статус подключения приложения |
+| `PUT /api/v1/me/storage-mode` | Auth | Смена режима хранения карт (A → B требует подтверждения из приложения) |
 | `PUT /api/v1/me/page` | Auth | Обновление `slug`, описания, темы, префикса и пресетов |
 | `POST /api/v1/me/payment-methods` | Auth | Добавление карты (с проверкой Луна и записью в `audit_logs`) |
+| `POST /api/v1/me/payment-methods/import` | Desktop Bearer | Импорт карт из приложения при переходе B → A |
 | `PATCH /api/v1/me/payment-methods/:id` | Auth | Редактирование, включение/отключение, порядок |
 | `DELETE /api/v1/me/payment-methods/:id` | Auth | Удаление карты |
 | `GET /api/v1/me/audit` | Auth | Журнал изменений карт |

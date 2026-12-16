@@ -9,9 +9,21 @@ import {
   paymentSystemLabel,
   validateCardClient,
 } from "@/lib/comment";
-import { AuditLogEntry, CabinetPaymentMethod, MeResponse } from "@/lib/types";
+import {
+  AuditLogEntry,
+  CabinetPaymentMethod,
+  CardStorageMode,
+  MeResponse,
+} from "@/lib/types";
 
 type DashTab = "cards" | "page" | "desktop" | "security";
+
+interface StorageModeState {
+  card_storage_mode: CardStorageMode | null;
+  payment_methods_count: number;
+  can_switch_to_app_only: boolean;
+  app_online: boolean;
+}
 
 const THEME_PRESETS = [
   { id: "midnight", label: "Midnight" },
@@ -28,6 +40,8 @@ export function DashboardClient() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<DashTab>("cards");
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [storageModeState, setStorageModeState] = useState<StorageModeState | null>(null);
+  const [storageModeBusy, setStorageModeBusy] = useState(false);
 
   // New card form state
   const [newBankCode, setNewBankCode] = useState("tbank");
@@ -87,6 +101,10 @@ export function DashboardClient() {
         if (auditRes.ok) {
           setAuditLogs((await auditRes.json()) as AuditLogEntry[]);
         }
+        const modeRes = await fetch("/api/v1/me/storage-mode", { credentials: "include" });
+        if (modeRes.ok) {
+          setStorageModeState((await modeRes.json()) as StorageModeState);
+        }
       } else {
         setMe(null);
       }
@@ -97,6 +115,13 @@ export function DashboardClient() {
     }
   }, [syncPageFields]);
 
+  const refreshStorageMode = useCallback(async () => {
+    const res = await fetch("/api/v1/me/storage-mode", { credentials: "include" });
+    if (res.ok) {
+      setStorageModeState((await res.json()) as StorageModeState);
+    }
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const errParam = params.get("auth_error");
@@ -105,6 +130,12 @@ export function DashboardClient() {
     }
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (tab === "security" && me) {
+      void refreshStorageMode();
+    }
+  }, [tab, me, refreshStorageMode]);
 
   const cardValidation = useMemo(() => validateCardClient(newCardNumber), [newCardNumber]);
 
@@ -243,29 +274,38 @@ export function DashboardClient() {
   async function handleChangeStorageMode(mode: "server" | "app_only") {
     const confirmed = window.confirm(
       mode === "app_only"
-        ? "Перейти в режим «Только через приложение»? Сервер перестанет хранить номера карт. Пока приложение выключено, страница доната будет показывать «Стример не в сети»."
-        : "Перейти в режим «На сервере»? Номера карт снова будут храниться в базе данных сервера. Карты нужно будет добавить на сайте заново."
+        ? me && me.payment_methods.length > 0
+          ? "Перейти в режим «Только через приложение»? Приложение DiDonate должно быть запущено и уже иметь все карты: после подтверждения сервер удалит номера карт из своей базы. Пока приложение выключено, страница доната будет показывать «Стример не в сети»."
+          : "Перейти в режим «Только через приложение»? Сервер перестанет хранить номера карт. Пока приложение выключено, страница доната будет показывать «Стример не в сети»."
+        : "Перейти в режим «На сервере»? Номера карт снова будут храниться в базе данных сервера. Карты из приложения нужно будет импортировать на сайт заново."
     );
     if (!confirmed) return;
-    const res = await fetch("/api/v1/me/storage-mode", {
-      method: "PUT",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode }),
-    });
-    const json = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setNotice({ type: "err", text: json.error ?? "Не удалось изменить режим хранения карт" });
-      return;
+    setStorageModeBusy(true);
+    try {
+      const res = await fetch("/api/v1/me/storage-mode", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice({ type: "err", text: json.error ?? "Не удалось изменить режим хранения карт" });
+        return;
+      }
+      setNotice({
+        type: "ok",
+        text:
+          mode === "app_only"
+            ? "Режим хранения карт изменён: только через приложение"
+            : "Режим хранения карт изменён: на сервере",
+      });
+      await loadAll();
+    } catch {
+      setNotice({ type: "err", text: "Не удалось связаться с сервером" });
+    } finally {
+      setStorageModeBusy(false);
     }
-    setNotice({
-      type: "ok",
-      text:
-        mode === "app_only"
-          ? "Режим хранения карт изменён: только через приложение"
-          : "Режим хранения карт изменён: на сервере",
-    });
-    await loadAll();
   }
 
   async function handleCopyPublicUrl() {
@@ -802,15 +842,24 @@ export function DashboardClient() {
                   <button
                     type="button"
                     onClick={() => void handleChangeStorageMode("app_only")}
-                    disabled={me.payment_methods.length > 0}
+                    disabled={
+                      storageModeBusy ||
+                      (me.payment_methods.length > 0 &&
+                        !storageModeState?.can_switch_to_app_only)
+                    }
                     className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Перейти на «Только через приложение»
                   </button>
                   {me.payment_methods.length > 0 && (
                     <span className="text-xs text-slate-400">
-                      Чтобы убрать карты с сервера, нужно подтверждение из приложения — оно
-                      появится в обновлении с поддержкой этого режима.
+                      {storageModeState?.can_switch_to_app_only ? (
+                        "Приложение подключено и получило все карты — карты можно убрать с сервера."
+                      ) : storageModeState?.app_online ? (
+                        "Приложение подключено, но ещё не синхронизировало актуальный список карт. Обновите данные в приложении и повторите."
+                      ) : (
+                        "Чтобы убрать карты с сервера, запустите приложение DiDonate и дождитесь синхронизации карт."
+                      )}
                     </span>
                   )}
                 </>
@@ -820,12 +869,15 @@ export function DashboardClient() {
                   <button
                     type="button"
                     onClick={() => void handleChangeStorageMode("server")}
-                    className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500"
+                    disabled={storageModeBusy}
+                    className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Перейти на «На сервере»
                   </button>
                   <span className="text-xs text-slate-400">
-                    В режиме «На сервере» карты нужно будет добавить на сайте заново.
+                    {me.payment_methods.length > 0
+                      ? "Карты останутся в режиме приложения, пока вы не импортируете их в режим «На сервере»."
+                      : "Импорт карт из приложения в режим «На сервере» выполняется из самого приложения DiDonate."}
                   </span>
                 </>
               )}

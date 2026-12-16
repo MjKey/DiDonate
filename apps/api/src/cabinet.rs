@@ -16,6 +16,7 @@ use uuid::Uuid;
 use crate::cookies::AuthUser;
 use crate::error::ApiError;
 use crate::rate_limit::client_ip_from_headers;
+use crate::relay::{self, RelayCardInput};
 use crate::state::AppState;
 use crate::storage_mode;
 use crate::validation::validate_slug;
@@ -163,6 +164,17 @@ pub struct UpdatePaymentMethodRequest {
 #[derive(Debug, Deserialize)]
 pub struct ReorderRequest {
     pub ids: Vec<Uuid>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ImportPaymentMethodsRequest {
+    pub cards: Vec<RelayCardInput>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImportPaymentMethodsResponse {
+    pub card_storage_mode: String,
+    pub imported: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -337,7 +349,10 @@ pub async fn update_page(
     Ok(Json(load_me_data(&state, auth.user_id).await?))
 }
 
-fn clean_optional_text(raw: Option<String>, max_len: usize) -> Result<Option<String>, ApiError> {
+pub(crate) fn clean_optional_text(
+    raw: Option<String>,
+    max_len: usize,
+) -> Result<Option<String>, ApiError> {
     match raw {
         None => Ok(None),
         Some(val) => {
@@ -536,6 +551,121 @@ pub async fn update_payment_method(
 
     tx.commit().await.map_err(|_| ApiError::Internal)?;
     Ok(Json(CabinetPaymentMethodDto::from(updated)))
+}
+
+pub async fn import_payment_methods(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: HeaderMap,
+    Json(body): Json<ImportPaymentMethodsRequest>,
+) -> Result<Json<ImportPaymentMethodsResponse>, ApiError> {
+    if auth.client_kind != "desktop" {
+        return Err(ApiError::Forbidden(
+            "Импорт карт доступен только из десктопного приложения",
+        ));
+    }
+
+    let ip = client_ip_from_headers(&headers);
+    state
+        .rate_limiter
+        .check(&format!("write:{ip}"), 60, Duration::from_secs(60))?;
+
+    if body.cards.is_empty() {
+        return Err(ApiError::bad_request(
+            "no_cards",
+            "Передайте хотя бы одну карту для импорта",
+        ));
+    }
+    let cards = relay::validate_cards(body.cards)?;
+
+    let mut tx = state.db.begin().await.map_err(|_| ApiError::Internal)?;
+    let current = storage_mode::lock_storage_mode(&mut tx, auth.user_id).await?;
+    match current.as_deref() {
+        Some(storage_mode::MODE_APP_ONLY) => {}
+        Some(storage_mode::MODE_SERVER) => {
+            return Err(ApiError::conflict(
+                "already_server",
+                "Режим хранения карт уже «На сервере»",
+            ));
+        }
+        _ => {
+            return Err(ApiError::conflict(
+                "storage_mode_required",
+                "Сначала выберите режим хранения карт",
+            ));
+        }
+    }
+
+    sqlx::query("DELETE FROM payment_methods WHERE user_id = $1")
+        .bind(auth.user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+
+    for (idx, card) in cards.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO payment_methods \
+             (id, user_id, bank_code, custom_bank_name, card_number, recipient_name, \
+              is_enabled, sort_order) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(auth.user_id)
+        .bind(card.bank_code.as_str())
+        .bind(&card.custom_bank_name)
+        .bind(&card.card_number)
+        .bind(&card.recipient_name)
+        .bind(card.is_enabled)
+        .bind(idx as i32)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+
+        let meta = json!({
+            "bank_code": card.bank_code.as_str(),
+            "masked_card": mask_card(&card.card_number),
+        });
+        sqlx::query(
+            "INSERT INTO audit_logs (user_id, action, meta_json) \
+             VALUES ($1, 'payment_method.create', $2)",
+        )
+        .bind(auth.user_id)
+        .bind(meta)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+    }
+
+    sqlx::query(
+        "UPDATE users SET card_storage_mode = 'server', updated_at = now() WHERE id = $1",
+    )
+    .bind(auth.user_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::Internal)?;
+
+    let meta = json!({
+        "mode": storage_mode::MODE_SERVER,
+        "previous": storage_mode::MODE_APP_ONLY,
+        "imported_cards": cards.len(),
+    });
+    sqlx::query(
+        "INSERT INTO audit_logs (user_id, action, meta_json) \
+         VALUES ($1, 'storage_mode.change', $2)",
+    )
+    .bind(auth.user_id)
+    .bind(meta)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::Internal)?;
+
+    tx.commit().await.map_err(|_| ApiError::Internal)?;
+    state.relay.clear_snapshot(auth.user_id);
+
+    Ok(Json(ImportPaymentMethodsResponse {
+        card_storage_mode: storage_mode::MODE_SERVER.to_owned(),
+        imported: cards.len(),
+    }))
 }
 
 pub async fn reorder_payment_methods(
