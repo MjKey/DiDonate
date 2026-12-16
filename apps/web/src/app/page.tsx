@@ -1,4 +1,5 @@
 import { CommentDemo } from "@/components/CommentDemo";
+import { HeaderAuthButton } from "@/components/HeaderAuthButton";
 import { BankOption, FALLBACK_BANKS } from "@/lib/comment";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +32,9 @@ export default async function HomePage() {
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-300">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          Фаза 0 активна · {apiConnected ? "Rust API онлайн" : "Автономный режим"}
+          Фаза 1 активна · {apiConnected ? "Веб-платформа и API онлайн" : "Автономный режим"}
         </div>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <a
             href="https://github.com/MjKey/DiDonate"
             target="_blank"
@@ -46,10 +47,11 @@ export default async function HomePage() {
             href="https://github.com/MjKey/DiDonate/actions"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl bg-violet-600 px-3.5 py-1.5 font-medium text-white transition hover:bg-violet-500"
+            className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-slate-200 transition hover:border-slate-500"
           >
-            Скачать билды (Actions)
+            Скачать приложение
           </a>
+          <HeaderAuthButton />
         </div>
       </div>
 
@@ -62,6 +64,21 @@ export default async function HomePage() {
           Приватный QR-код на телефоне, локальный парсинг банков в Rust-приложении,
           настраиваемые OBS-виджеты и мост в DonationAlerts.
         </p>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href="/api/v1/auth/twitch"
+            className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500"
+          >
+            Войти через Twitch и создать страницу
+          </a>
+          <a
+            href="/dashboard"
+            className="rounded-xl border border-slate-700 bg-slate-950/60 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-slate-500"
+          >
+            Перейти в личный кабинет
+          </a>
+        </div>
 
         <div className="mt-7 grid gap-3 sm:grid-cols-4">
           {[
@@ -85,7 +102,7 @@ export default async function HomePage() {
 
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-6 text-xs text-slate-500">
         <span>DiDonate · di.mjkey.ru · Поддерживаемых банков в ядре: {banks.length}</span>
-        <span>Следующий этап: Фаза 1 — Twitch OAuth, ЛК и QR Mobile Copy Mode</span>
+        <span>Twitch OAuth + Личный кабинет + Приватный QR (#hash)</span>
       </footer>
     </main>
   );

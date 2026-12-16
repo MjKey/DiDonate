@@ -1,3 +1,5 @@
+import { PaymentSystemType } from "./types";
+
 export const DEFAULT_COMMENT_PREFIX = "Благотворительный донат [Подарок]";
 
 export interface BankOption {
@@ -105,5 +107,99 @@ export function formatDonationComment(params: {
     maxChars,
     remainingForMessage,
     truncated,
+  };
+}
+
+export function formatCardGroupsClient(digits: string): string {
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+
+export function detectPaymentSystemClient(digits: string): PaymentSystemType {
+  if (digits.length < 4) return "unknown";
+  const prefix4 = Number.parseInt(digits.slice(0, 4), 10);
+  if (prefix4 >= 2200 && prefix4 <= 2204) return "mir";
+  if (prefix4 >= 2221 && prefix4 <= 2720) return "mastercard";
+  if (digits.startsWith("4")) return "visa";
+  const prefix2 = Number.parseInt(digits.slice(0, 2), 10);
+  if (prefix2 >= 51 && prefix2 <= 55) return "mastercard";
+  if (prefix2 === 62) return "union_pay";
+  return "unknown";
+}
+
+export function paymentSystemLabel(ps: PaymentSystemType): string {
+  switch (ps) {
+    case "mir":
+      return "МИР";
+    case "visa":
+      return "Visa";
+    case "mastercard":
+      return "Mastercard";
+    case "union_pay":
+      return "UnionPay";
+    default:
+      return "Карта";
+  }
+}
+
+export function luhnCheckClient(digits: string): boolean {
+  if (!/^\d+$/.test(digits)) return false;
+  let sum = 0;
+  let doubleDigit = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = Number.parseInt(digits[i], 10);
+    if (doubleDigit) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+    doubleDigit = !doubleDigit;
+  }
+  return sum % 10 === 0;
+}
+
+export function validateCardClient(raw: string): {
+  valid: boolean;
+  normalized: string;
+  formatted: string;
+  paymentSystem: PaymentSystemType;
+  error?: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: false, normalized: "", formatted: "", paymentSystem: "unknown" };
+  }
+  if (/[^\d\s-]/.test(trimmed)) {
+    return {
+      valid: false,
+      normalized: "",
+      formatted: "",
+      paymentSystem: "unknown",
+      error: "Допустимы только цифры",
+    };
+  }
+  const normalized = trimmed.replace(/[\s-]/g, "");
+  if (normalized.length < 16 || normalized.length > 19) {
+    return {
+      valid: false,
+      normalized,
+      formatted: formatCardGroupsClient(normalized),
+      paymentSystem: detectPaymentSystemClient(normalized),
+      error: `Длина карты ${normalized.length} цифр (нужно 16–19)`,
+    };
+  }
+  if (!luhnCheckClient(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      formatted: formatCardGroupsClient(normalized),
+      paymentSystem: detectPaymentSystemClient(normalized),
+      error: "Номер карты не прошёл проверку Луна (проверьте опечатку)",
+    };
+  }
+  return {
+    valid: true,
+    normalized,
+    formatted: formatCardGroupsClient(normalized),
+    paymentSystem: detectPaymentSystemClient(normalized),
   };
 }
