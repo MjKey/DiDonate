@@ -113,8 +113,7 @@ fn authorized(headers: &HeaderMap, query: &WidgetQuery, state: &ServerState) -> 
     let origins = headers.get_all(header::ORIGIN);
     let origin_ok = origins.iter().count() == 0
         || (origins.iter().count() == 1
-            && headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
-                == Some(&expected_origin));
+            && headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) == Some(&expected_origin));
     host_ok && origin_ok && query.token.as_deref() == Some(&state.token)
 }
 
@@ -196,7 +195,9 @@ mod tests {
 
     #[tokio::test]
     async fn widget_and_websocket_enforce_access_and_forward_events() {
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
         let port = listener.local_addr().unwrap().port();
         let (events, _) = broadcast::channel(4);
         let state = ServerState {
@@ -210,18 +211,52 @@ mod tests {
         let base = format!("http://127.0.0.1:{port}");
         let client = reqwest::Client::new();
         let url = format!("{base}/widgets/alert?token=secret");
-        assert_eq!(client.get(&url).send().await.unwrap().status(), StatusCode::OK);
-        assert_eq!(client.get(format!("{base}/widgets/alert")).send().await.unwrap().status(), StatusCode::FORBIDDEN);
-        assert_eq!(client.get(&url).header(header::HOST, "evil.example").send().await.unwrap().status(), StatusCode::FORBIDDEN);
-        assert_eq!(client.get(&url).header(header::ORIGIN, "https://evil.example").send().await.unwrap().status(), StatusCode::FORBIDDEN);
+        assert_eq!(
+            client.get(&url).send().await.unwrap().status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            client
+                .get(format!("{base}/widgets/alert"))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            client
+                .get(&url)
+                .header(header::HOST, "evil.example")
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            client
+                .get(&url)
+                .header(header::ORIGIN, "https://evil.example")
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
 
         let ws_url = format!("ws://127.0.0.1:{port}/api/v1/obs/ws?token=secret");
         let mut request = ws_url.into_client_request().unwrap();
-        request.headers_mut().insert(header::ORIGIN, base.parse().unwrap());
+        request
+            .headers_mut()
+            .insert(header::ORIGIN, base.parse().unwrap());
         let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
         events.send("hello".to_owned()).unwrap();
         let message = tokio::time::timeout(std::time::Duration::from_secs(2), socket.next())
-            .await.unwrap().unwrap().unwrap();
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
         assert_eq!(message.into_text().unwrap(), "hello");
         task.abort();
     }
