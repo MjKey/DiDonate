@@ -214,10 +214,7 @@ enum FrameOutcome {
 }
 
 async fn send_json(write: &mut WsSink, value: Value) -> bool {
-    write
-        .send(Message::Text(value.to_string()))
-        .await
-        .is_ok()
+    write.send(Message::Text(value.to_string())).await.is_ok()
 }
 
 fn handle_server_frame(state: &AppState, text: &str, last_sent_gen: &mut u64) -> FrameOutcome {
