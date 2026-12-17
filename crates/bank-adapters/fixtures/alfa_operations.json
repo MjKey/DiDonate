@@ -1,0 +1,27 @@
+{
+  "operations": [
+    {
+      "operationId": "af-op-3001",
+      "direction": "INCOMING",
+      "amount": { "value": 100000, "minorUnits": 100, "currency": "RUR" },
+      "purpose": "Благотворительный донат [Подарок] от AlfaDonor - Привет из чата",
+      "counterpartyName": "Дмитрий С.",
+      "executedAt": 1765900500
+    },
+    {
+      "operationId": "af-op-3002",
+      "direction": "INCOMING",
+      "amount": { "value": 30000, "minorUnits": 100, "currency": "RUB" },
+      "purpose": "",
+      "counterpartyName": "Ольга В.",
+      "executedAt": 1765900560
+    },
+    {
+      "operationId": "af-op-3003",
+      "direction": "OUTGOING",
+      "amount": { "value": 50000, "minorUnits": 100, "currency": "RUB" },
+      "purpose": "Благотворительный донат [Подарок] от Out",
+      "executedAt": 1765900600
+    }
+  ]
+}

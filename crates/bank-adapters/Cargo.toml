@@ -9,4 +9,5 @@ description = "Read-only bank adapters, domain allowlists, baseline sync and tra
 [dependencies]
 donate-core = { path = "../donate-core" }
 serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true

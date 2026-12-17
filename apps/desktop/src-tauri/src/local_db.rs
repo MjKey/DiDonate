@@ -16,6 +16,7 @@ pub const CACHE_CARDS: &str = "cards";
 pub const CACHE_FINGERPRINT: &str = "cards_fingerprint";
 pub const CACHE_STORAGE_MODE: &str = "storage_mode";
 pub const CACHE_PUBLISH_ENABLED: &str = "publish_enabled";
+pub const CACHE_BANK_FILTER: &str = "bank_filter";
 
 const SCHEMA_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS app_cache (
@@ -345,32 +346,56 @@ impl LocalDb {
     }
 
     pub fn insert_donation(&self, donation: &StoredDonation) -> Result<(), String> {
-        self.lock()
+        let conn = self.lock();
+        insert_donation_row(&conn, donation)
+    }
+
+    pub fn mark_transaction_seen(
+        &self,
+        dedup_key: &str,
+        bank_code: &str,
+        is_baseline: bool,
+    ) -> Result<bool, String> {
+        let now = chrono::Utc::now().to_rfc3339();
+        let inserted = self
+            .lock()
             .execute(
-                "INSERT INTO donations (
-                    id, dedup_key, bank_code, amount_minor, currency, donor_name, message,
-                    raw_comment, is_anonymous, is_test, moderation_status, alert_status,
-                    received_at, created_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
-                params![
-                    donation.id,
-                    donation.dedup_key,
-                    donation.bank_code,
-                    donation.amount_minor,
-                    donation.currency,
-                    donation.donor_name,
-                    donation.message,
-                    donation.raw_comment,
-                    i64::from(donation.is_anonymous),
-                    i64::from(donation.is_test),
-                    donation.moderation_status,
-                    donation.alert_status,
-                    donation.received_at,
-                    donation.created_at,
-                ],
+                "INSERT OR IGNORE INTO seen_transactions (
+                    dedup_key, bank_code, first_seen_at, is_baseline
+                ) VALUES (?1, ?2, ?3, ?4)",
+                params![dedup_key, bank_code, now, i64::from(is_baseline)],
             )
             .map_err(|err| err.to_string())?;
-        Ok(())
+        Ok(inserted > 0)
+    }
+
+    pub fn record_bank_donation_atomic(&self, donation: &StoredDonation) -> Result<bool, String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|err| err.to_string())?;
+        let inserted = tx
+            .execute(
+                "INSERT OR IGNORE INTO seen_transactions (
+                    dedup_key, bank_code, first_seen_at, is_baseline
+                ) VALUES (?1, ?2, ?3, 0)",
+                params![donation.dedup_key, donation.bank_code, donation.created_at],
+            )
+            .map_err(|err| err.to_string())?;
+        if inserted == 0 {
+            return Ok(false);
+        }
+        insert_donation_row(&tx, donation)?;
+        tx.commit().map_err(|err| err.to_string())?;
+        Ok(true)
+    }
+
+    pub fn count_seen_transactions(&self, bank_code: &str) -> Result<i64, String> {
+        self.lock()
+            .query_row(
+                "SELECT COUNT(*) FROM seen_transactions WHERE bank_code = ?1",
+                params![bank_code],
+                |row| row.get(0),
+            )
+            .map_err(|err| err.to_string())
     }
 
     pub fn list_donations(&self, limit: usize) -> Result<Vec<StoredDonation>, String> {
@@ -420,6 +445,34 @@ impl LocalDb {
             .map_err(|err| err.to_string())?;
         Ok(())
     }
+}
+
+fn insert_donation_row(conn: &Connection, donation: &StoredDonation) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO donations (
+            id, dedup_key, bank_code, amount_minor, currency, donor_name, message,
+            raw_comment, is_anonymous, is_test, moderation_status, alert_status,
+            received_at, created_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        params![
+            donation.id,
+            donation.dedup_key,
+            donation.bank_code,
+            donation.amount_minor,
+            donation.currency,
+            donation.donor_name,
+            donation.message,
+            donation.raw_comment,
+            i64::from(donation.is_anonymous),
+            i64::from(donation.is_test),
+            donation.moderation_status,
+            donation.alert_status,
+            donation.received_at,
+            donation.created_at,
+        ],
+    )
+    .map_err(|err| err.to_string())?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -529,6 +582,45 @@ mod tests {
         let fetched = db.get_donation("don-1").unwrap().unwrap();
         assert_eq!(fetched.alert_status, "shown");
         assert!(db.get_donation("missing").unwrap().is_none());
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
+    }
+
+    #[test]
+    fn atomic_bank_donation_dedup() {
+        let path = std::env::temp_dir().join(format!("didonate-dedup-{}.db", Uuid::new_v4()));
+        let key = "44".repeat(32);
+        let db = LocalDb::open(&path, &key).unwrap();
+
+        assert!(db.mark_transaction_seen("baseline-k", "tbank", true).unwrap());
+        assert!(!db.mark_transaction_seen("baseline-k", "tbank", true).unwrap());
+
+        let don = StoredDonation {
+            id: "bank-don-1".to_owned(),
+            dedup_key: "tx-k1".to_owned(),
+            bank_code: "tbank".to_owned(),
+            amount_minor: 75_000,
+            currency: "RUB".to_owned(),
+            donor_name: Some("Viewer".to_owned()),
+            message: Some("GG".to_owned()),
+            raw_comment: "Благотворительный донат [Подарок] от Viewer - GG".to_owned(),
+            is_anonymous: false,
+            is_test: false,
+            moderation_status: "approved".to_owned(),
+            alert_status: "queued".to_owned(),
+            received_at: "2026-12-17T12:00:00Z".to_owned(),
+            created_at: "2026-12-17T12:00:00Z".to_owned(),
+        };
+        assert!(db.record_bank_donation_atomic(&don).unwrap());
+
+        let mut dup = don.clone();
+        dup.id = "bank-don-2".to_owned();
+        assert!(!db.record_bank_donation_atomic(&dup).unwrap());
+        assert_eq!(db.count_seen_transactions("tbank").unwrap(), 2);
+        assert_eq!(db.list_donations(10).unwrap().len(), 1);
 
         drop(db);
         let _ = std::fs::remove_file(&path);

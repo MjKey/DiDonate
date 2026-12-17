@@ -152,6 +152,58 @@ interface StoredDonation {
   created_at: string;
 }
 
+interface DisplayAffinityStatus {
+  applied: boolean;
+  mode: string;
+  warning: string | null;
+}
+
+interface BankSessionInfo {
+  bank_code: string;
+  name: string;
+  adapter_version: string;
+  state: string;
+  window_open: boolean;
+  window_visible: boolean;
+  blur_enabled: boolean;
+  stream_safe: DisplayAffinityStatus;
+  custom_url: string | null;
+  seen_count: number;
+  last_event_at: string | null;
+  last_error: string | null;
+}
+
+interface BankFilterSettings {
+  mode: "strict" | "stream_mode";
+  min_amount_minor: number;
+  max_amount_minor: number;
+  monitoring_paused: boolean;
+}
+
+interface BanksDashboardState {
+  filter: BankFilterSettings;
+  banks: BankSessionInfo[];
+}
+
+function bankSessionLabel(state: string): string {
+  switch (state) {
+    case "disconnected":
+      return "Отключён";
+    case "awaiting_login":
+      return "Ожидание входа";
+    case "baseline_sync":
+      return "Синхронизация базы";
+    case "monitoring":
+      return "Мониторинг";
+    case "session_expired":
+      return "Сессия истекла";
+    case "error":
+      return "Ошибка";
+    default:
+      return state;
+  }
+}
+
 function formatMinorAmount(minor: number, currency: string): string {
   const major = Math.trunc(minor / 100);
   const minorPart = Math.abs(minor % 100);
@@ -225,6 +277,25 @@ export default function App() {
   const [testBank, setTestBank] = useState("tbank");
   const [testMessage, setTestMessage] = useState("Тестовый донат в OBS!");
 
+  const [banksDash, setBanksDash] = useState<BanksDashboardState | null>(null);
+  const [banksBusy, setBanksBusy] = useState(false);
+  const [banksError, setBanksError] = useState<string | null>(null);
+  const [banksNotice, setBanksNotice] = useState<string | null>(null);
+  const [customBankUrl, setCustomBankUrl] = useState("");
+  const [minStreamRub, setMinStreamRub] = useState("50");
+  const [maxStreamRub, setMaxStreamRub] = useState("50000");
+
+  async function refreshBanksState() {
+    try {
+      const next = await invoke<BanksDashboardState>("banks_get_status");
+      setBanksDash(next);
+      setMinStreamRub(String(Math.round(next.filter.min_amount_minor / 100)));
+      setMaxStreamRub(String(Math.round(next.filter.max_amount_minor / 100)));
+    } catch (err) {
+      setBanksError(String(err));
+    }
+  }
+
   async function refreshObsData() {
     try {
       const [status, queue, list] = await Promise.all([
@@ -278,6 +349,15 @@ export default function App() {
     const timer = window.setInterval(() => {
       void refreshObsData();
     }, 1500);
+    return () => window.clearInterval(timer);
+  }, [tab]);
+
+  useEffect(() => {
+    if (tab !== "banks") return;
+    void refreshBanksState();
+    const timer = window.setInterval(() => {
+      void refreshBanksState();
+    }, 2500);
     return () => window.clearInterval(timer);
   }, [tab]);
 
@@ -517,6 +597,42 @@ export default function App() {
     }
   }
 
+  async function runBankAction(action: () => Promise<BanksDashboardState>, notice?: string) {
+    setBanksBusy(true);
+    setBanksError(null);
+    setBanksNotice(null);
+    try {
+      const next = await action();
+      setBanksDash(next);
+      if (notice) setBanksNotice(notice);
+    } catch (err) {
+      setBanksError(String(err));
+    } finally {
+      setBanksBusy(false);
+    }
+  }
+
+  function handleSaveFilter(override?: Partial<BankFilterSettings>) {
+    const current = banksDash?.filter ?? {
+      mode: "strict" as const,
+      min_amount_minor: 5000,
+      max_amount_minor: 5000000,
+      monitoring_paused: false,
+    };
+    const minRub = Math.max(1, Number(minStreamRub) || 50);
+    const maxRub = Math.max(minRub, Number(maxStreamRub) || 50000);
+    const nextFilter: BankFilterSettings = {
+      mode: override?.mode ?? current.mode,
+      min_amount_minor: override?.min_amount_minor ?? Math.round(minRub * 100),
+      max_amount_minor: override?.max_amount_minor ?? Math.round(maxRub * 100),
+      monitoring_paused: override?.monitoring_paused ?? current.monitoring_paused,
+    };
+    void runBankAction(
+      () => invoke<BanksDashboardState>("bank_set_filter", { filter: nextFilter }),
+      "Настройки мониторинга банков сохранены."
+    );
+  }
+
   const mode =
     account?.storage_mode?.card_storage_mode ?? account?.profile?.user.card_storage_mode ?? null;
   const modeLabel =
@@ -546,7 +662,7 @@ export default function App() {
           Ядро и проверка
         </button>
         <button className={`nav-btn ${tab === "banks" ? "active" : ""}`} onClick={() => setTab("banks")}>
-          Мониторинг банков (Ф3)
+          Мониторинг банков
         </button>
         <button className={`nav-btn ${tab === "obs" ? "active" : ""}`} onClick={() => setTab("obs")}>
           OBS и Алерты
@@ -1196,7 +1312,251 @@ export default function App() {
           </>
         )}
 
-        {tab !== "account" && tab !== "core" && tab !== "obs" && (
+        {tab === "banks" && (
+          <>
+            <div className="card">
+              <span className="badge">Фаза 3 · Stream-Safe WebView2 и адаптеры банков</span>
+              <h2 style={{ margin: "12px 0 6px" }}>Изолированный мониторинг банков</h2>
+              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
+                Каждый банк открывается в отдельном профиле WebView2 со строгим Allowlist доменов,
+                блокировкой захвата экрана (WDA_EXCLUDEFROMCAPTURE) и CSS-блюром балансов.
+              </p>
+            </div>
+
+            {banksError && <div className="msg-box error">{banksError}</div>}
+            {banksNotice && <div className="msg-box ok">{banksNotice}</div>}
+
+            <div className="card">
+              <div className="row-between">
+                <div>
+                  <h3 className="section-title">Режим распознавания переводов</h3>
+                  <div className="muted">
+                    Статус:{" "}
+                    {banksDash?.filter.monitoring_paused ? (
+                      <span className="status-off">На паузе</span>
+                    ) : (
+                      <span className="status-on">Активен</span>
+                    )}
+                  </div>
+                </div>
+                <div className="row-actions">
+                  <button
+                    className="btn secondary small"
+                    disabled={banksBusy}
+                    onClick={() =>
+                      handleSaveFilter({
+                        monitoring_paused: !(banksDash?.filter.monitoring_paused ?? false),
+                      })
+                    }
+                  >
+                    {banksDash?.filter.monitoring_paused
+                      ? "Возобновить мониторинг"
+                      : "Пауза мониторинга"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid-2" style={{ marginTop: 12 }}>
+                <div>
+                  <label>Режим фильтрации</label>
+                  <select
+                    value={banksDash?.filter.mode ?? "strict"}
+                    onChange={(e) =>
+                      handleSaveFilter({
+                        mode: e.target.value as "strict" | "stream_mode",
+                      })
+                    }
+                  >
+                    <option value="strict">Строгий (только с маркером доната)</option>
+                    <option value="stream_mode">
+                      Стрим-режим (плюс переводы без комментария в диапазоне)
+                    </option>
+                  </select>
+                </div>
+                <div className="grid-2">
+                  <div>
+                    <label>Мин. сумма (₽)</label>
+                    <input
+                      value={minStreamRub}
+                      onChange={(e) => setMinStreamRub(e.target.value)}
+                      disabled={banksDash?.filter.mode !== "stream_mode"}
+                    />
+                  </div>
+                  <div>
+                    <label>Макс. сумма (₽)</label>
+                    <input
+                      value={maxStreamRub}
+                      onChange={(e) => setMaxStreamRub(e.target.value)}
+                      disabled={banksDash?.filter.mode !== "stream_mode"}
+                    />
+                  </div>
+                </div>
+              </div>
+              {banksDash?.filter.mode === "stream_mode" && (
+                <div style={{ marginTop: 12 }}>
+                  <button
+                    className="btn small"
+                    disabled={banksBusy}
+                    onClick={() => handleSaveFilter()}
+                  >
+                    Применить диапазон
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="card">
+              <h3 className="section-title">Банки и изолированные сессии</h3>
+              <div className="list">
+                {(banksDash?.banks ?? []).map((bank) => (
+                  <div className="list-item" key={bank.bank_code} style={{ alignItems: "flex-start" }}>
+                    <div style={{ flex: 1 }}>
+                      <div className="row" style={{ flexWrap: "wrap" }}>
+                        <strong>{bank.name}</strong>
+                        <span className="pill off">v{bank.adapter_version}</span>
+                        <span
+                          className={`pill ${
+                            bank.state === "monitoring"
+                              ? "on"
+                              : bank.state === "session_expired"
+                                ? "off"
+                                : "off"
+                          }`}
+                        >
+                          {bankSessionLabel(bank.state)}
+                        </span>
+                        {bank.window_open && (
+                          <span className={`pill ${bank.stream_safe.applied ? "on" : "off"}`}>
+                            {bank.stream_safe.applied
+                              ? "Stream-Safe: WDA активен"
+                              : `Stream-Safe: ${bank.stream_safe.mode}`}
+                          </span>
+                        )}
+                      </div>
+                      <div className="muted" style={{ marginTop: 4 }}>
+                        Просмотрено операций (baseline + донаты): {bank.seen_count} · последнее
+                        событие: {formatDate(bank.last_event_at)}
+                      </div>
+                      {bank.stream_safe.warning && (
+                        <div className="msg-box warn" style={{ marginTop: 8, marginBottom: 0 }}>
+                          {bank.stream_safe.warning}
+                        </div>
+                      )}
+                      {bank.last_error && (
+                        <div className="msg-box error" style={{ marginTop: 8, marginBottom: 0 }}>
+                          {bank.last_error}
+                        </div>
+                      )}
+                      {bank.bank_code === "custom" && (
+                        <div style={{ marginTop: 8 }}>
+                          <input
+                            value={customBankUrl || bank.custom_url || ""}
+                            onChange={(e) => setCustomBankUrl(e.target.value)}
+                            placeholder="https://online.yourbank.ru/"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="row-actions">
+                      <button
+                        className="btn small"
+                        disabled={banksBusy}
+                        onClick={() =>
+                          void runBankAction(
+                            () =>
+                              invoke<BanksDashboardState>("bank_open", {
+                                bankCode: bank.bank_code,
+                                customUrl:
+                                  bank.bank_code === "custom"
+                                    ? (customBankUrl || bank.custom_url || "").trim() || null
+                                    : null,
+                              }),
+                            `Окно ${bank.name} открыто в защищённом режиме.`
+                          )
+                        }
+                      >
+                        {bank.window_open ? "Показать" : "Открыть"}
+                      </button>
+                      {bank.window_open && (
+                        <>
+                          <button
+                            className="btn secondary small"
+                            disabled={banksBusy}
+                            onClick={() =>
+                              void runBankAction(() =>
+                                invoke<BanksDashboardState>("bank_toggle_visibility", {
+                                  bankCode: bank.bank_code,
+                                })
+                              )
+                            }
+                          >
+                            {bank.window_visible ? "Скрыть для стрима" : "Показать окно"}
+                          </button>
+                          <button
+                            className="btn secondary small"
+                            disabled={banksBusy}
+                            onClick={() =>
+                              void runBankAction(() =>
+                                invoke<BanksDashboardState>("bank_toggle_blur", {
+                                  bankCode: bank.bank_code,
+                                  enabled: !bank.blur_enabled,
+                                })
+                              )
+                            }
+                          >
+                            {bank.blur_enabled ? "Выкл. блюр" : "Вкл. блюр"}
+                          </button>
+                          {bank.state !== "monitoring" && (
+                            <button
+                              className="btn secondary small"
+                              disabled={banksBusy}
+                              onClick={() =>
+                                void runBankAction(
+                                  () =>
+                                    invoke<BanksDashboardState>("bank_complete_baseline", {
+                                      bankCode: bank.bank_code,
+                                    }),
+                                  `Мониторинг ${bank.name} переведён в активный режим.`
+                                )
+                              }
+                            >
+                              Завершить Baseline
+                            </button>
+                          )}
+                          <button
+                            className="btn danger small"
+                            disabled={banksBusy}
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  `Закрыть ${bank.name} и очистить изолированный профиль WebView2?`
+                                )
+                              ) {
+                                return;
+                              }
+                              void runBankAction(
+                                () =>
+                                  invoke<BanksDashboardState>("bank_close_and_clear", {
+                                    bankCode: bank.bank_code,
+                                    clearProfile: true,
+                                  }),
+                                `Профиль ${bank.name} закрыт и очищен.`
+                              );
+                            }}
+                          >
+                            Очистить профиль
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab !== "account" && tab !== "core" && tab !== "obs" && tab !== "banks" && (
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Раздел в дорожной карте</h2>
             <p style={{ color: "#94a3b8" }}>

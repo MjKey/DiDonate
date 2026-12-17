@@ -3,10 +3,12 @@
 mod alert_engine;
 mod api_client;
 mod auth;
+mod bank_manager;
 mod local_db;
 mod obs_server;
 mod relay_client;
 mod secrets;
+mod security;
 mod sync;
 
 use std::str::FromStr;
@@ -17,6 +19,7 @@ use std::time::Duration;
 use alert_engine::AlertQueue;
 use api_client::{ApiClient, StorageModeResponse};
 use bank_adapters::BankSessionState;
+use bank_manager::BankManager;
 use donate_core::{
     all_banks, format_comment, parse_comment, validate_card, BankCode, BankDto,
     CommentFormatOptions, FormattedComment, ParsedDonationComment, ValidatedCard,
@@ -24,6 +27,7 @@ use donate_core::{
 use integrations::NormalizedDonation;
 use local_db::{LocalDb, CACHE_PUBLISH_ENABLED, CACHE_STORAGE_MODE};
 use relay_client::RelayRuntime;
+use security::NetworkAuditLog;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -49,6 +53,8 @@ pub struct AppState {
     pub relay: Arc<RelayRuntime>,
     pub obs: Arc<ObsRuntime>,
     pub alert_queue: Arc<AlertQueue>,
+    pub banks: Arc<BankManager>,
+    pub network_audit: Arc<NetworkAuditLog>,
     pub login_in_progress: Arc<AtomicBool>,
 }
 
@@ -72,6 +78,8 @@ impl AppState {
         }));
         let obs = Arc::new(ObsRuntime::new()?);
         let alert_queue = Arc::new(AlertQueue::new(obs.sender(), Some(db.clone())));
+        let banks = Arc::new(BankManager::new(&db));
+        let network_audit = Arc::new(NetworkAuditLog::default());
         Ok(Self {
             api,
             db,
@@ -80,6 +88,8 @@ impl AppState {
             relay: Arc::new(RelayRuntime::default()),
             obs,
             alert_queue,
+            banks,
+            network_audit,
             login_in_progress: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -312,9 +322,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -341,7 +353,19 @@ fn main() {
             alert_engine::alert_queue_action,
             alert_engine::alert_test_donation,
             alert_engine::donations_list,
-            alert_engine::alert_replay_donation
+            alert_engine::alert_replay_donation,
+            bank_manager::banks_get_status,
+            bank_manager::bank_open,
+            bank_manager::bank_toggle_visibility,
+            bank_manager::bank_toggle_blur,
+            bank_manager::bank_complete_baseline,
+            bank_manager::bank_close_and_clear,
+            bank_manager::bank_set_filter,
+            bank_manager::bank_ingest_transactions,
+            bank_manager::bank_ingest_payload,
+            bank_manager::bank_ingest_dom,
+            bank_manager::bank_report_session_expired,
+            security::security_network_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiDonate desktop application");

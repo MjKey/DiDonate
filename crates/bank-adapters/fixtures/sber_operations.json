@@ -1,0 +1,21 @@
+{
+  "operations": [
+    {
+      "id": "sb-op-2001",
+      "direction": "IN",
+      "amount": 250.0,
+      "currency": "RUB",
+      "comment": "Благотворительный донат [Подарок] от SberFan — Спасибо за стрим",
+      "senderName": "Алексей К.",
+      "timestamp": 1765900400
+    },
+    {
+      "id": "sb-op-2002",
+      "direction": "OUT",
+      "amount": 100.0,
+      "currency": "RUB",
+      "comment": "Благотворительный донат [Подарок] от Outbound",
+      "timestamp": 1765900450
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "resultCode": "OK",
+  "payload": [
+    {
+      "id": "tb-op-1001",
+      "type": "Credit",
+      "status": "OK",
+      "amount": { "currency": { "name": "RUB" }, "value": 500.0 },
+      "operationTime": { "milliseconds": 1765900120000 },
+      "description": "Перевод от Иван И.",
+      "message": "Благотворительный донат [Подарок] от SuperViewer - Го на босса!",
+      "senderDetails": "Иван И."
+    },
+    {
+      "id": "tb-op-1002",
+      "type": "Credit",
+      "status": "OK",
+      "amount": { "currency": { "name": "RUB" }, "value": 1500.5 },
+      "operationTime": { "milliseconds": 1765900240000 },
+      "description": "Перевод с карты",
+      "message": "",
+      "senderDetails": "Мария П."
+    },
+    {
+      "id": "tb-op-1003",
+      "type": "Debit",
+      "status": "OK",
+      "amount": { "currency": { "name": "RUB" }, "value": 320.0 },
+      "operationTime": { "milliseconds": 1765900300000 },
+      "description": "Оплата кофе",
+      "message": "Благотворительный донат [Подарок] от Fake - ignore debit"
+    }
+  ]
+}

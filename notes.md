@@ -148,3 +148,24 @@
   - `apps/desktop/src/App.tsx`: реализована вкладка «OBS и Алерты» (статус OBS-сервера, маскировка/копирование URL с токеном, управление очередью алертов, форма «Тестовый донат», лента истории донатов с повтором).
   - В `ROADMAP.md` отмечен пункт 2.4 как выполненный (Фаза 2 завершена полностью).
 
+---
+
+## 2026-12-17 — Реализация Фазы 3: банковский мониторинг, Stream-Safe WebView2 и адаптеры банков
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - `crates/bank-adapters`:
+    - Добавлены `adapters.rs`, `scripts.rs` и анонимизированные фикстуры (`fixtures/tbank_operations.json`, `sber_operations.json`, `alfa_operations.json`, `generic_dom.json`).
+    - Реализованы парсеры Приоритета 1 (`parse_tbank_json`, `parse_sber_json`, `parse_alfa_json`), универсальный эвристический DOM-парсер `parse_generic_dom`, проверка входа/истечения сессии (`is_login_or_expired_url`), строгий HTTPS allowlist (`is_url_allowed`) и генератор двухконтурного JS-скрипта (`build_observer_script`: пассивный `fetch`/`XHR` перехват + `MutationObserver` + мягкий опрос 15–30с ± 4с + CSS-блюр).
+    - Реализованы режимы фильтрации `DetectionMode::Strict` и `DetectionMode::StreamMode` (`evaluate_transaction`) и покрыты unit-тестами.
+  - `apps/desktop/src-tauri/src/security.rs` + `Cargo.toml`:
+    - Добавлена WinAPI-защита `SetWindowDisplayAffinity(..., WDA_EXCLUDEFROMCAPTURE)` с диагностикой в UI (`DisplayAffinityStatus`) и журнал сетевых переходов `NetworkAuditLog` (`security_network_log`).
+  - `apps/desktop/src-tauri/src/local_db.rs`:
+    - Добавлены `mark_transaction_seen`, атомарная вставка в `seen_transactions` + `donations` (`record_bank_donation_atomic`), `count_seen_transactions`, константа `CACHE_BANK_FILTER` и тест `atomic_bank_donation_dedup`.
+  - `apps/desktop/src-tauri/src/bank_manager.rs` + `main.rs`:
+    - Реализован `BankManager` с изолированным `data_directory` для каждого банка (`%LOCALAPPDATA%\DiDonate\webview-profiles\<bank>\`), строгим `on_navigation`, `BaselineSync`, дедупликацией и IPC-командами (`banks_get_status`, `bank_open`, `bank_toggle_visibility`, `bank_toggle_blur`, `bank_complete_baseline`, `bank_close_and_clear`, `bank_set_filter`, `bank_ingest_*`, `bank_report_session_expired`).
+  - `apps/desktop/src/App.tsx`:
+    - Реализована вкладка «Мониторинг банков» (переключатель `Strict`/`Stream-mode`, диапазон сумм, пауза мониторинга, управление изолированными окнами банков, статусы `WDA_EXCLUDEFROMCAPTURE` и CSS-блюра).
+  - В `ROADMAP.md` отмечены пункты `3.1`–`3.4`.
+
+

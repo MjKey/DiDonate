@@ -1,6 +1,15 @@
-use donate_core::{find_bank, sanitize_inline_text, BankCode};
+pub mod adapters;
+pub mod scripts;
+
+use donate_core::{find_bank, parse_comment, sanitize_inline_text, BankCode};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+pub use adapters::{
+    adapter_meta, is_login_or_expired_url, parse_alfa_json, parse_generic_dom,
+    parse_json_payload, parse_sber_json, parse_tbank_json, BankAdapterMeta, DomCandidate,
+};
+pub use scripts::build_observer_script;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -11,6 +20,41 @@ pub enum BankSessionState {
     Monitoring,
     SessionExpired,
     Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DetectionMode {
+    Strict,
+    StreamMode,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilterSettings {
+    pub mode: DetectionMode,
+    pub min_amount_minor: i64,
+    pub max_amount_minor: i64,
+    pub monitoring_paused: bool,
+}
+
+impl Default for FilterSettings {
+    fn default() -> Self {
+        Self {
+            mode: DetectionMode::Strict,
+            min_amount_minor: 5_000,
+            max_amount_minor: 5_000_000,
+            monitoring_paused: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvaluatedDonation {
+    pub dedup_key: String,
+    pub donor_name: Option<String>,
+    pub message: Option<String>,
+    pub is_anonymous: bool,
+    pub matched_prefix: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,15 +100,47 @@ pub fn compute_dedup_key(tx: &RawBankTransaction, occurrence_idx: u32) -> String
     hex
 }
 
-pub fn is_domain_allowed(bank: BankCode, host: &str) -> bool {
-    let clean_host = host
-        .trim()
-        .trim_end_matches('.')
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+pub fn evaluate_transaction(
+    tx: &RawBankTransaction,
+    occurrence_idx: u32,
+    settings: &FilterSettings,
+    custom_prefix: Option<&str>,
+) -> Option<EvaluatedDonation> {
+    if settings.monitoring_paused || tx.amount_minor <= 0 {
+        return None;
+    }
 
+    let parsed = parse_comment(&tx.raw_comment, custom_prefix);
+    let dedup_key = compute_dedup_key(tx, occurrence_idx);
+
+    if parsed.matched_prefix {
+        return Some(EvaluatedDonation {
+            dedup_key,
+            donor_name: parsed.donor_name,
+            message: parsed.message,
+            is_anonymous: parsed.is_anonymous,
+            matched_prefix: true,
+        });
+    }
+
+    if settings.mode == DetectionMode::StreamMode
+        && tx.amount_minor >= settings.min_amount_minor
+        && tx.amount_minor <= settings.max_amount_minor
+    {
+        return Some(EvaluatedDonation {
+            dedup_key,
+            donor_name: None,
+            message: Some("Аноним (без комментария)".to_owned()),
+            is_anonymous: true,
+            matched_prefix: false,
+        });
+    }
+
+    None
+}
+
+pub fn is_domain_allowed(bank: BankCode, host: &str) -> bool {
+    let clean_host = normalize_host(host);
     if clean_host.is_empty() {
         return false;
     }
@@ -78,6 +154,42 @@ pub fn is_domain_allowed(bank: BankCode, host: &str) -> bool {
             clean_host == pat
         }
     })
+}
+
+pub fn is_url_allowed(bank: BankCode, url: &str, custom_allowed_host: Option<&str>) -> bool {
+    let trimmed = url.trim();
+    let Some(rest) = trimmed.strip_prefix("https://") else {
+        return false;
+    };
+    let host_part = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let clean_host = normalize_host(host_part);
+    if clean_host.is_empty() {
+        return false;
+    }
+
+    if bank == BankCode::Custom {
+        if let Some(allowed) = custom_allowed_host.map(normalize_host).filter(|h| !h.is_empty()) {
+            return clean_host == allowed || clean_host.ends_with(&format!(".{allowed}"));
+        }
+        return false;
+    }
+
+    is_domain_allowed(bank, &clean_host)
+}
+
+pub fn next_poll_delay_ms(seed_u64: u64) -> u64 {
+    let base = 15_000 + (seed_u64 % 15_001);
+    let jitter = ((seed_u64 >> 16) % 8_001) as i64 - 4_000;
+    (base as i64 + jitter).clamp(11_000, 34_000) as u64
+}
+
+fn normalize_host(host: &str) -> String {
+    host.trim()
+        .trim_end_matches('.')
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
 }
 
 #[cfg(test)]
@@ -129,5 +241,86 @@ mod tests {
         assert!(!is_domain_allowed(BankCode::Tbank, "tbank.ru.evil.com"));
         assert!(!is_domain_allowed(BankCode::Sber, ""));
         assert!(!is_domain_allowed(BankCode::Custom, "example.com"));
+    }
+
+    #[test]
+    fn url_allowlist_requires_https_and_supports_custom_host() {
+        assert!(is_url_allowed(
+            BankCode::Tbank,
+            "https://www.tbank.ru/mybank/",
+            None
+        ));
+        assert!(!is_url_allowed(
+            BankCode::Tbank,
+            "http://www.tbank.ru/mybank/",
+            None
+        ));
+        assert!(is_url_allowed(
+            BankCode::Custom,
+            "https://online.mybank.ru/history",
+            Some("mybank.ru")
+        ));
+        assert!(!is_url_allowed(
+            BankCode::Custom,
+            "https://evil.ru/history",
+            Some("mybank.ru")
+        ));
+    }
+
+    #[test]
+    fn parses_tbank_sber_alfa_and_generic_fixtures() {
+        let tbank = parse_tbank_json(include_str!("../fixtures/tbank_operations.json"));
+        assert_eq!(tbank.len(), 2);
+        assert_eq!(tbank[0].amount_minor, 50_000);
+        assert_eq!(tbank[0].external_tx_id.as_deref(), Some("tb-op-1001"));
+
+        let sber = parse_sber_json(include_str!("../fixtures/sber_operations.json"));
+        assert_eq!(sber.len(), 1);
+        assert_eq!(sber[0].amount_minor, 25_000);
+
+        let alfa = parse_alfa_json(include_str!("../fixtures/alfa_operations.json"));
+        assert_eq!(alfa.len(), 2);
+        assert_eq!(alfa[0].currency, "RUB");
+        assert_eq!(alfa[0].amount_minor, 100_000);
+
+        let candidates: Vec<DomCandidate> =
+            serde_json::from_str(include_str!("../fixtures/generic_dom.json")).unwrap();
+        let generic = parse_generic_dom(&candidates, "Благотворительный донат [Подарок]");
+        assert_eq!(generic.len(), 2);
+        assert_eq!(generic[0].amount_minor, 75_000);
+        assert_eq!(generic[1].amount_minor, 125_050);
+    }
+
+    #[test]
+    fn strict_vs_stream_mode_filtering() {
+        let tbank = parse_tbank_json(include_str!("../fixtures/tbank_operations.json"));
+        let strict = FilterSettings::default();
+        assert!(evaluate_transaction(&tbank[0], 0, &strict, None).is_some());
+        assert!(evaluate_transaction(&tbank[1], 0, &strict, None).is_none());
+
+        let stream = FilterSettings {
+            mode: DetectionMode::StreamMode,
+            ..Default::default()
+        };
+        let anon = evaluate_transaction(&tbank[1], 0, &stream, None).unwrap();
+        assert!(anon.is_anonymous);
+        assert!(!anon.matched_prefix);
+        assert_eq!(anon.message.as_deref(), Some("Аноним (без комментария)"));
+    }
+
+    #[test]
+    fn login_url_and_poll_jitter_bounds() {
+        assert!(is_login_or_expired_url(
+            BankCode::Sber,
+            "https://id.sber.ru/CSAFront/index.do"
+        ));
+        assert!(!is_login_or_expired_url(
+            BankCode::Tbank,
+            "https://www.tbank.ru/mybank/"
+        ));
+        for seed in [0_u64, 12345, 999_999, u64::MAX] {
+            let delay = next_poll_delay_ms(seed);
+            assert!((11_000..=34_000).contains(&delay));
+        }
     }
 }
