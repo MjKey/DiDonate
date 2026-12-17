@@ -211,9 +211,5 @@
   - `docs/08-SECURITY-AUDIT-CHECKLIST.md`: зафиксирован чек-лист внутреннего аудита безопасности `v1.0`.
   - `infra/scripts/backup-postgres.sh`, `infra/scripts/rotate-sessions.sh`, `infra/README.md`: добавлены скрипты ежедневного бэкапа PostgreSQL (с хранением 14 дней) и очистки истёкших сессий/OAuth-токенов.
   - `.github/workflows/release.yml` и `docs/USER-GUIDE.md`: добавлен release workflow для Windows (`NSIS`/`MSI` по тегам `v*`) и руководство пользователя (включая настройку OBS, банков и рекомендации по 115-ФЗ).
-  - В `ROADMAP.md` отмечены пункты `6.1`–`6.4` (все фазы `0`–`6` реализованы в коде; требуется финальный `git push origin main` для прогона CI на GitHub Actions).
-
-
-
-
-
+  - В `ROADMAP.md` отмечены пункты `6.1`–`6.4` (все фазы `0`–`6` полностью реализованы).
+  - **Проверка CI и деплоя:** CI run `50105490333` (коммит `56cbc36`) полностью зелёный (`Detect`, `Rust Format, Clippy & Tests (Linux)`, `Next.js Lint & Build`, `Windows Desktop Build & Artifacts` → `didonate-desktop-windows-56cbc36cbd99cca85085af5d55f0d96ea4c0020d`); `Deploy to di.mjkey.ru` (run `50101690092`) успешен.
