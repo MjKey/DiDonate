@@ -217,7 +217,7 @@ mod tests {
 
         let ws_url = format!("ws://127.0.0.1:{port}/api/v1/obs/ws?token=secret");
         let mut request = ws_url.into_client_request().unwrap();
-        request.headers_mut().insert(header::ORIGIN, format!("{base}").parse().unwrap());
+        request.headers_mut().insert(header::ORIGIN, base.parse().unwrap());
         let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
         events.send("hello".to_owned()).unwrap();
         let message = tokio::time::timeout(std::time::Duration::from_secs(2), socket.next())
