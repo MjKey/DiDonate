@@ -516,12 +516,7 @@ pub async fn bank_open(
         .build()
         .map_err(|err| format!("Не удалось открыть окно банка: {err}"))?;
 
-    crate::russian_ca::attach_webview2_cert_handler(
-        &window,
-        bank,
-        allowed_custom_host,
-        dev_mode,
-    );
+    crate::russian_ca::attach_webview2_cert_handler(&window, bank, allowed_custom_host, dev_mode);
     let _ = window.navigate(parsed_url);
 
     let affinity = if dev_mode {

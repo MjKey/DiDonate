@@ -4,8 +4,8 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use donate_core::BankCode;
 use rustls_pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls_webpki::{anchor_from_trusted_cert, EndEntityCert, KeyUsage, ALL_VERIFICATION_ALGS};
 use serde::Serialize;
+use webpki::{anchor_from_trusted_cert, EndEntityCert, KeyUsage, ALL_VERIFICATION_ALGS};
 
 const ROOT_CA_CER_BYTES: &[u8] = include_bytes!("../certs/Russian_Trusted_Root_CA.cer");
 const SUB_CA_CER_BYTES: &[u8] = include_bytes!("../certs/Russian_Trusted_Sub_CA.cer");
@@ -138,6 +138,7 @@ pub fn attach_webview2_cert_handler(
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_14, COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW,
         COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID,
+        COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN,
     };
     use webview2_com::{take_pwstr, ServerCertificateErrorDetectedEventHandler};
     use windows_core::{Interface, PWSTR};
@@ -150,26 +151,25 @@ pub fn attach_webview2_cert_handler(
             return;
         };
 
-        let handler = ServerCertificateErrorDetectedEventHandler::create(Box::new(
-            move |_sender, args| {
+        let handler =
+            ServerCertificateErrorDetectedEventHandler::create(Box::new(move |_sender, args| {
                 let Some(args) = args else {
                     return Ok(());
                 };
 
-                let Ok(status) = args.ErrorStatus() else {
-                    return Ok(());
-                };
-                if status != COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID {
+                let mut status = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
+                if args.ErrorStatus(&mut status).is_err()
+                    || status != COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID
+                {
                     return Ok(());
                 }
 
-                let Ok(uri_pwstr) = args.RequestUri() else {
+                let mut uri_pwstr = PWSTR::null();
+                if args.RequestUri(&mut uri_pwstr).is_err() {
                     return Ok(());
-                };
+                }
                 let uri = take_pwstr(uri_pwstr);
-                if !dev_mode
-                    && !bank_adapters::is_url_allowed(bank, &uri, custom_host.as_deref())
-                {
+                if !dev_mode && !bank_adapters::is_url_allowed(bank, &uri, custom_host.as_deref()) {
                     return Ok(());
                 }
 
@@ -195,9 +195,11 @@ pub fn attach_webview2_cert_handler(
 
                 let mut extra_intermediates = Vec::new();
                 if let Ok(chain) = cert.PemEncodedIssuerCertificateChain() {
-                    if let Ok(count) = chain.Count() {
+                    let mut count = 0u32;
+                    if chain.Count(&mut count).is_ok() {
                         for idx in 0..count {
-                            if let Ok(item_pwstr) = chain.GetValueAtIndex(idx) {
+                            let mut item_pwstr = PWSTR::null();
+                            if chain.GetValueAtIndex(idx, &mut item_pwstr).is_ok() {
                                 let item_pem = take_pwstr(item_pwstr);
                                 if let Ok(der) = pem_to_der(&item_pem) {
                                     extra_intermediates.push(der);
@@ -213,11 +215,11 @@ pub fn attach_webview2_cert_handler(
                     host,
                     current_unix_seconds(),
                 ) {
-                    let _ = args.SetAction(COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW);
+                    let _ =
+                        args.SetAction(COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW);
                 }
                 Ok(())
-            },
-        ));
+            }));
 
         let mut token = 0i64;
         let _ = core14.add_ServerCertificateErrorDetected(&handler, &mut token);
