@@ -182,9 +182,7 @@ fn validate_local_card(
     let recipient_name = clean_optional_text(input.recipient_name.clone(), 64)?;
     let validated = validate_card(&input.card_number).map_err(|err| match err {
         CoreError::EmptyCardNumber => "Введите номер карты".to_owned(),
-        CoreError::InvalidCardCharacters => {
-            "Номер карты должен содержать только цифры".to_owned()
-        }
+        CoreError::InvalidCardCharacters => "Номер карты должен содержать только цифры".to_owned(),
         CoreError::InvalidCardLength { .. } => {
             "Проверьте номер карты: обычно в нём от 16 до 19 цифр".to_owned()
         }
