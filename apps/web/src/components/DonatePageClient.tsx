@@ -151,8 +151,8 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
 
   if (methods.length === 0) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-5 py-16 text-center">
-        <div className="surface w-full p-8">
+      <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-4 py-12 text-center sm:px-5 sm:py-16">
+        <div className="surface w-full p-5 sm:p-8">
           <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">{page.title}</h1>
           <p className="mt-3 text-sm text-[var(--ink-secondary)]">
             Стример {streamer.display_name} ещё не добавил активные банковские карты.
@@ -204,7 +204,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
 
           <div className="surface-well mb-4 p-4">
             <div className="text-xs text-[var(--ink-muted)]">Номер карты для перевода</div>
-            <div className="tabular-mono mt-1 text-xl font-bold tracking-wider text-[var(--ink-primary)]">
+            <div className="tabular-mono mt-1 break-all text-lg font-bold tracking-wider text-[var(--ink-primary)] sm:text-xl">
               {activeMethod.formatted_card}
             </div>
             {activeMethod.recipient_name && (
@@ -255,27 +255,27 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-5 sm:py-10">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 sm:mb-6 sm:gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1.5 pl-1.5 pr-4 transition-colors hover:border-[var(--accent)]"
+          className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 pl-1 pr-3.5 transition-colors hover:border-[var(--accent)] sm:gap-3 sm:py-1.5 sm:pl-1.5 sm:pr-4"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-            <img src="/logo.png" alt="DiDonate" className="h-7 w-7 rounded-full" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] sm:h-10 sm:w-10">
+            <img src="/logo.png" alt="DiDonate" className="h-6 w-6 rounded-full sm:h-7 sm:w-7" />
           </span>
           <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
             DiDonate
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          <Link href="/faq" className="btn-secondary rounded-full px-4 py-2 text-xs">
+          <Link href="/faq" className="btn-secondary rounded-full px-3.5 py-2 text-xs sm:px-4">
             F.A.Q.
           </Link>
           <button
             type="button"
             onClick={() => setMobileMode(true)}
-            className="btn-secondary rounded-full px-4 py-2 text-xs"
+            className="btn-secondary rounded-full px-3.5 py-2 text-xs sm:px-4"
           >
             Мобильный вид
           </button>
@@ -283,19 +283,21 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       </div>
 
       {/* Streamer Profile Header */}
-      <section className="surface mb-6 flex flex-wrap items-center gap-4 p-6">
+      <section className="surface mb-6 flex flex-wrap items-start gap-3.5 p-4 sm:items-center sm:gap-4 sm:p-6">
         {streamer.avatar_url && (
           <img
             src={streamer.avatar_url}
             alt={streamer.display_name}
-            className="h-16 w-16 rounded-full border-2"
+            className="h-14 w-14 shrink-0 rounded-full border-2 sm:h-16 sm:w-16"
             style={{ borderColor: accent }}
             referrerPolicy="no-referrer"
           />
         )}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">{page.title}</h1>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 className="font-display text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
+              {page.title}
+            </h1>
             <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-0.5 text-xs font-medium text-[var(--ok)]">
               0% комиссия
             </span>
@@ -310,7 +312,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="surface space-y-5 p-6 lg:col-span-3">
+        <section className="surface space-y-5 p-4 sm:p-6 lg:col-span-3">
           <div>
             <div className="mb-2.5 text-xs font-semibold text-[var(--ink-secondary)]">
               1. Выберите банк стримера
@@ -323,7 +325,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                     key={m.id}
                     type="button"
                     onClick={() => setSelectedMethodId(m.id)}
-                    className={`flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
                       active
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
@@ -340,7 +342,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             </div>
           </div>
 
-          <label className="block">
+          <label className="block min-w-0">
             <span className="mb-1.5 block text-xs text-[var(--ink-muted)]">
               Ваш никнейм (необязательно)
             </span>
@@ -350,11 +352,11 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
               placeholder="Аноним"
-              className="field w-full px-3.5 py-2.5 text-sm"
+              className="field w-full px-3.5 py-2.5 text-base sm:text-sm"
             />
           </label>
 
-          <label className="block">
+          <label className="block min-w-0">
             <span className="mb-1.5 flex items-center justify-between text-xs text-[var(--ink-muted)]">
               <span>Сообщение стримеру</span>
               <span>Осталось: {comment.remainingForMessage} симв.</span>
@@ -364,19 +366,19 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Напишите сообщение для стримера..."
-              className="field w-full px-3.5 py-2.5 text-sm"
+              className="field w-full px-3.5 py-2.5 text-base sm:text-sm"
             />
           </label>
 
           {activeMethod && (
-            <div className="surface-well space-y-4 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+            <div className="surface-well space-y-4 p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="min-w-0">
                   <div className="text-xs text-[var(--ink-muted)]">
                     Номер карты ({activeMethod.bank_name} /{" "}
                     {paymentSystemLabel(activeMethod.payment_system)})
                   </div>
-                  <div className="tabular-mono mt-1 text-xl font-bold tracking-wider text-[var(--ink-primary)] sm:text-2xl">
+                  <div className="tabular-mono mt-1 break-all text-lg font-bold tracking-wider text-[var(--ink-primary)] sm:text-2xl">
                     {activeMethod.formatted_card}
                   </div>
                   {activeMethod.recipient_name && (
@@ -388,7 +390,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                 <button
                   type="button"
                   onClick={() => void copyText(activeMethod.card_number, "card")}
-                  className="rounded-xl px-4 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
+                  className="w-full rounded-xl px-4 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95 sm:w-auto"
                   style={{ backgroundColor: copiedCard ? "var(--ok)" : accent }}
                 >
                   {copiedCard ? "Карта скопирована" : "Копировать карту"}
@@ -408,7 +410,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                   <button
                     type="button"
                     onClick={() => void copyText(comment.text, "comment")}
-                    className="rounded-xl bg-[var(--ok)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
+                    className="w-full rounded-xl bg-[var(--ok)] px-4 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95 sm:w-auto sm:py-2"
                   >
                     {copiedComment ? "Комментарий скопирован" : "Копировать комментарий"}
                   </button>
@@ -424,7 +426,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
           </p>
         </section>
 
-        <aside className="surface flex flex-col items-center justify-between p-6 text-center lg:col-span-2">
+        <aside className="surface flex flex-col items-center justify-between p-4 text-center sm:p-6 lg:col-span-2">
           <div>
             <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
               Оплата с телефона по QR
@@ -435,11 +437,11 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             </p>
           </div>
 
-          <div className="my-6 rounded-2xl border border-[var(--border-subtle)] bg-white p-3">
+          <div className="my-5 rounded-2xl border border-[var(--border-subtle)] bg-white p-3 sm:my-6">
             {qrDataUrl ? (
-              <img src={qrDataUrl} alt="QR-код для телефона" className="h-56 w-56" />
+              <img src={qrDataUrl} alt="QR-код для телефона" className="h-48 w-48 sm:h-56 sm:w-56" />
             ) : (
-              <div className="flex h-56 w-56 items-center justify-center text-xs text-slate-500">
+              <div className="flex h-48 w-48 items-center justify-center text-xs text-slate-500 sm:h-56 sm:w-56">
                 Генерация QR...
               </div>
             )}

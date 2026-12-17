@@ -116,7 +116,7 @@ export function FaqAccordion() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div className="mb-5 flex flex-wrap gap-2 sm:mb-6">
         {CATEGORIES.map((cat) => {
           const active = cat.id === category;
           return (
@@ -124,7 +124,7 @@ export function FaqAccordion() {
               key={cat.id}
               type="button"
               onClick={() => setCategory(cat.id)}
-              className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
+              className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
                 active
                   ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"

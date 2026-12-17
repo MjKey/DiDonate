@@ -99,7 +99,7 @@ export function StorageModeChooser() {
 
   if (unauthorized) {
     return (
-      <div className="surface p-8 text-center">
+      <div className="surface p-5 text-center sm:p-8">
         <h1 className="font-display text-xl font-bold text-[var(--ink-primary)]">
           Нужно войти через Twitch
         </h1>
@@ -117,7 +117,7 @@ export function StorageModeChooser() {
     const currentLabel =
       OPTIONS.find((o) => o.id === state.card_storage_mode)?.title ?? state.card_storage_mode;
     return (
-      <div className="surface p-8 text-center">
+      <div className="surface p-5 text-center sm:p-8">
         <h1 className="font-display text-xl font-bold text-[var(--ink-primary)]">
           Режим хранения карт уже выбран
         </h1>
@@ -133,9 +133,9 @@ export function StorageModeChooser() {
   }
 
   return (
-    <div className="surface p-6 sm:p-8">
+    <div className="surface p-5 sm:p-8">
       <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
+        <h1 className="font-display text-xl font-bold text-[var(--ink-primary)] sm:text-3xl">
           Где хранить номера банковских карт?
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
@@ -159,7 +159,7 @@ export function StorageModeChooser() {
               type="button"
               aria-pressed={active}
               onClick={() => setSelected(option.id)}
-              className={`rounded-xl border p-5 text-left transition-colors ${
+              className={`rounded-xl border p-4 text-left transition-colors sm:p-5 ${
                 active
                   ? "border-[var(--accent)] bg-[var(--accent-soft)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] hover:border-[var(--border-strong)]"
@@ -190,8 +190,8 @@ export function StorageModeChooser() {
         })}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5">
-        <div className="flex items-center gap-5 text-sm">
+      <div className="mt-6 flex flex-col gap-4 border-t border-[var(--border-subtle)] pt-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-5 text-sm">
           <Link
             href="/"
             className="text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
@@ -209,7 +209,7 @@ export function StorageModeChooser() {
           type="button"
           onClick={() => void handleConfirm()}
           disabled={!selected || busy}
-          className="btn-primary px-6 py-2.5 text-sm"
+          className="btn-primary w-full px-6 py-2.5 text-sm sm:w-auto"
         >
           {busy ? "Сохранение..." : "Подтвердить выбор"}
         </button>

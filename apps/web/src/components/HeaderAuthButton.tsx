@@ -6,9 +6,13 @@ import { MeResponse } from "@/lib/types";
 
 interface HeaderAuthButtonProps {
   pill?: boolean;
+  shortLabel?: boolean;
 }
 
-export function HeaderAuthButton({ pill = false }: HeaderAuthButtonProps) {
+export function HeaderAuthButton({
+  pill = false,
+  shortLabel = false,
+}: HeaderAuthButtonProps) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -20,14 +24,14 @@ export function HeaderAuthButton({ pill = false }: HeaderAuthButtonProps) {
       .finally(() => setLoaded(true));
   }, []);
 
-  const radiusClass = pill ? "rounded-full px-4 py-2" : "rounded-xl px-4 py-2";
+  const radiusClass = pill ? "rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2" : "rounded-xl px-4 py-2";
 
   if (!loaded) {
     return (
       <span
         className={`inline-block shrink-0 border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-xs font-medium text-[var(--ink-muted)] ${radiusClass}`}
       >
-        Загрузка...
+        {shortLabel ? "..." : "Загрузка..."}
       </span>
     );
   }
@@ -37,7 +41,7 @@ export function HeaderAuthButton({ pill = false }: HeaderAuthButtonProps) {
       <Link
         href="/dashboard"
         className={`btn-primary shrink-0 whitespace-nowrap text-xs sm:text-sm ${
-          pill ? "!rounded-full !px-4 !py-1.5" : "!px-3.5 !py-1.5"
+          pill ? "!rounded-full !px-3.5 !py-1.5 sm:!px-4" : "!px-3.5 !py-1.5"
         }`}
       >
         {me.user.avatar_url && (
@@ -48,7 +52,7 @@ export function HeaderAuthButton({ pill = false }: HeaderAuthButtonProps) {
             referrerPolicy="no-referrer"
           />
         )}
-        <span>Кабинет ({me.user.display_name})</span>
+        <span>{shortLabel ? "Кабинет" : `Кабинет (${me.user.display_name})`}</span>
       </Link>
     );
   }
@@ -57,10 +61,10 @@ export function HeaderAuthButton({ pill = false }: HeaderAuthButtonProps) {
     <a
       href="/api/v1/auth/twitch"
       className={`btn-primary shrink-0 whitespace-nowrap text-xs sm:text-sm ${
-        pill ? "!rounded-full !px-4 !py-1.5" : "!px-4 !py-1.5"
+        pill ? "!rounded-full !px-3.5 !py-1.5 sm:!px-4" : "!px-4 !py-1.5"
       }`}
     >
-      Войти через Twitch
+      {shortLabel ? "Войти" : "Войти через Twitch"}
     </a>
   );
 }

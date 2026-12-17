@@ -258,6 +258,11 @@
   - **Обновление страниц (`page.tsx`, `faq/page.tsx`, `dashboard/page.tsx`, `onboarding/storage/page.tsx`, `DonatePageClient.tsx`, `DashboardClient.tsx`, `SiteFooter.tsx`, `apps/desktop/src/styles.css`):** добавлен верхний отступ под круглое меню, улучшена контрастность кнопок и форм на светлых поверхностях, а коралловый акцент синхронизирован в десктопном клиенте.
   - **Возврат к тёмной теме (`#0f0e13` / `#181620` / `#f47153`):** по уточнению пользователя сайт возвращён в тёмную палитру (`FloatingOrbNav`).
   - **Центрированная шапка без лого (`FloatingOrbNav.tsx`, `page.tsx`):** меню навигации размещено по центру сверху без кружка с иконкой, а логотип `/logo.png` с названием `DiDonate` перенесён в главный экран (Hero).
+  - **Адаптация под телефон (`apps/web`):**
+    - `FloatingOrbNav.tsx` и `HeaderAuthButton.tsx`: добавлен отдельный компактный мобильный режим (`< 640px`) без горизонтальной прокрутки с кнопками «Главная», «F.A.Q.», выпадающим меню («Меню» -> «Главная», «F.A.Q.», «Скачать для Windows», «GitHub», закрывается по `Escape` и клику) и короткими метками авторизации («Войти» / «Кабинет»).
+    - `globals.css`: добавлены `touch-action: manipulation` и `-webkit-tap-highlight-color: transparent`.
+    - `page.tsx`, `CommentDemo.tsx`, `faq/page.tsx`, `FaqAccordion.tsx`, `SiteFooter.tsx`, `StorageModeChooser.tsx`, `onboarding/storage/page.tsx`, `DashboardClient.tsx`, `DonatePageClient.tsx`: настроены мобильные отступы (`px-4`, `pt-20`), `text-base sm:text-sm` на полях ввода/выбора (без авто-зума в iOS Safari), стекинг кнопок `w-full sm:w-auto`, `min-w-0` и `break-all` для номеров карт и префикса `/u/slug`, адаптивный QR-блок `h-48 w-48 sm:h-56 sm:w-56`.
+
 
 
 

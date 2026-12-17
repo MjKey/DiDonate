@@ -15,20 +15,20 @@ export default function FaqPage() {
     <>
       <FloatingOrbNav active="faq" />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
-        <section className="mb-10">
-          <h1 className="font-display text-3xl font-bold text-[var(--ink-primary)] sm:text-4xl">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-12 pt-20 sm:px-5 sm:pb-14 sm:pt-28">
+        <section className="mb-8 sm:mb-10">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)] sm:text-4xl">
             Частые вопросы и безопасность
           </h1>
-          <p className="mt-3 max-w-[65ch] text-base leading-relaxed text-[var(--ink-secondary)]">
+          <p className="mt-3 max-w-[65ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
             Подробно разбираем, как развернуть сервис на своём сайте, какие данные вообще попадают
             на сервер и как устроен безопасный мониторинг банковских сайтов на вашем компьютере.
           </p>
         </section>
 
         {/* Ruled Data Storage Comparison */}
-        <section className="surface mb-12 grid divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-x md:divide-y-0">
-          <div className="p-6">
+        <section className="surface mb-10 grid divide-y divide-[var(--border-subtle)] sm:mb-12 md:grid-cols-2 md:divide-x md:divide-y-0">
+          <div className="p-5 sm:p-6">
             <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
               На сервере сайта
             </h2>
@@ -43,7 +43,7 @@ export default function FaqPage() {
             </ul>
           </div>
 
-          <div className="p-6">
+          <div className="p-5 sm:p-6">
             <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
               Только на вашем компьютере
             </h2>
@@ -63,9 +63,9 @@ export default function FaqPage() {
           <FaqAccordion />
         </section>
 
-        <section className="surface flex flex-wrap items-center justify-between gap-5 p-7 sm:p-9">
+        <section className="surface flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-9">
           <div className="max-w-xl">
-            <h2 className="font-display text-xl font-bold text-[var(--ink-primary)]">
+            <h2 className="font-display text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
               Хотите поднять DiDonate на своём домене?
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
@@ -73,16 +73,16 @@ export default function FaqPage() {
               для автономного развёртывания.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
             <a
               href="https://github.com/MjKey/DiDonate"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-primary px-5 py-2.5 text-sm"
+              className="btn-primary w-full px-5 py-2.5 text-sm sm:w-auto"
             >
               Открыть GitHub
             </a>
-            <Link href="/" className="btn-secondary px-5 py-2.5 text-sm">
+            <Link href="/" className="btn-secondary w-full px-5 py-2.5 text-sm sm:w-auto">
               На главную
             </Link>
           </div>

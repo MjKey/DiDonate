@@ -69,47 +69,47 @@ export default async function HomePage() {
     <>
       <FloatingOrbNav active="home" />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-20 sm:px-5 sm:pb-14 sm:pt-28">
         {/* Hero */}
-        <section className="mb-16 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-5 lg:pt-2">
-            <div className="mb-5 flex items-center gap-3.5">
+        <section className="mb-12 grid items-start gap-7 sm:mb-16 sm:gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="min-w-0 lg:col-span-5 lg:pt-2">
+            <div className="mb-4 flex items-center gap-3 sm:mb-5 sm:gap-3.5">
               <img
                 src="/logo.png"
                 alt="DiDonate"
-                className="h-14 w-14 rounded-2xl border border-[var(--border-strong)]"
+                className="h-12 w-12 rounded-2xl border border-[var(--border-strong)] sm:h-14 sm:w-14"
               />
-              <span className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+              <span className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
                 DiDonate
               </span>
             </div>
 
-            <h1 className="font-display text-4xl font-bold leading-[1.08] text-[var(--ink-primary)] sm:text-[2.85rem]">
+            <h1 className="font-display text-3xl font-bold leading-[1.08] text-[var(--ink-primary)] sm:text-[2.85rem]">
               Прямые донаты на карту без комиссий
             </h1>
 
-            <p className="mt-4 max-w-[44ch] text-base leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-3.5 max-w-[44ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:mt-4 sm:text-base">
               Зрители переводят напрямую на вашу карту, а приложение для Windows отслеживает
               поступления и запускает алерты в OBS.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a href="/api/v1/auth/twitch" className="btn-primary px-5 py-3 text-sm">
+            <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center">
+              <a href="/api/v1/auth/twitch" className="btn-primary w-full px-5 py-3 text-sm sm:w-auto">
                 Создать страницу через Twitch
               </a>
-              <Link href="/faq" className="btn-secondary px-5 py-3 text-sm">
+              <Link href="/faq" className="btn-secondary w-full px-5 py-3 text-sm sm:w-auto">
                 Вопросы и безопасность
               </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <CommentDemo banks={banks} />
           </div>
         </section>
 
         {/* Ruled Capability Specification */}
-        <section className="mb-16">
+        <section className="mb-12 sm:mb-16">
           <h2 className="font-display mb-5 text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
             Что внутри системы
           </h2>
@@ -132,7 +132,7 @@ export default async function HomePage() {
         </section>
 
         {/* Three-step editorial flow */}
-        <section className="mb-16">
+        <section className="mb-12 sm:mb-16">
           <h2 className="font-display mb-5 text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
             Как запустить на своём стриме
           </h2>
@@ -152,7 +152,7 @@ export default async function HomePage() {
         </section>
 
         {/* FAQ & Self-Host Callout */}
-        <section className="surface flex flex-wrap items-center justify-between gap-6 p-7 sm:p-9">
+        <section className="surface flex flex-col justify-between gap-6 p-5 sm:flex-row sm:items-center sm:p-9">
           <div className="max-w-2xl">
             <h2 className="font-display text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
               Прозрачное хранение данных и свой сервер
@@ -163,15 +163,15 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            <Link href="/faq" className="btn-primary px-5 py-3 text-sm">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
+            <Link href="/faq" className="btn-primary w-full px-5 py-3 text-sm sm:w-auto">
               Открыть F.A.Q.
             </Link>
             <a
               href="https://github.com/MjKey/DiDonate"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-secondary px-5 py-3 text-sm"
+              className="btn-secondary w-full px-5 py-3 text-sm sm:w-auto"
             >
               Исходный код
             </a>

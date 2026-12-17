@@ -407,22 +407,22 @@ export function DashboardClient() {
         : "не выбран";
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
-      <div className="surface mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="flex items-center gap-3.5">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-20 sm:px-5 sm:pb-14 sm:pt-28">
+      <div className="surface mb-6 flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
+        <div className="flex min-w-0 items-center gap-3.5">
           {me.user.avatar_url && (
             <img
               src={me.user.avatar_url}
               alt={me.user.display_name}
-              className="h-12 w-12 rounded-full border border-[var(--border-strong)]"
+              className="h-12 w-12 shrink-0 rounded-full border border-[var(--border-strong)]"
               referrerPolicy="no-referrer"
             />
           )}
-          <div>
-            <div className="font-display font-bold text-[var(--ink-primary)]">
+          <div className="min-w-0">
+            <div className="truncate font-display font-bold text-[var(--ink-primary)]">
               {me.user.display_name}
             </div>
-            <div className="text-xs text-[var(--ink-muted)]">@{me.user.twitch_login}</div>
+            <div className="truncate text-xs text-[var(--ink-muted)]">@{me.user.twitch_login}</div>
           </div>
         </div>
 
@@ -430,21 +430,21 @@ export function DashboardClient() {
           <button
             type="button"
             onClick={handleCopyPublicUrl}
-            className="btn-secondary px-3.5 py-2 text-xs"
+            className="btn-secondary px-3 py-2 text-xs sm:px-3.5"
           >
             {copiedLink ? "Ссылка скопирована" : `Копировать /u/${me.user.slug}`}
           </button>
           <Link
             href={`/u/${me.user.slug}`}
             target="_blank"
-            className="btn-primary px-4 py-2 text-xs"
+            className="btn-primary px-3.5 py-2 text-xs sm:px-4"
           >
             Открыть страницу доната
           </Link>
           <button
             type="button"
             onClick={() => void handleLogout(false)}
-            className="btn-secondary px-3.5 py-2 text-xs hover:border-[var(--danger)] hover:text-[var(--danger)]"
+            className="btn-secondary px-3 py-2 text-xs hover:border-[var(--danger)] hover:text-[var(--danger)] sm:px-3.5"
           >
             Выйти
           </button>
@@ -452,7 +452,7 @@ export function DashboardClient() {
       </div>
 
       {storageMode === null && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] p-4">
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div>
             <div className="text-sm font-semibold text-[var(--ink-primary)]">
               Выберите, как хранить карты
@@ -461,7 +461,7 @@ export function DashboardClient() {
               Пока режим хранения не выбран, ваша страница доната скрыта.
             </p>
           </div>
-          <Link href="/onboarding/storage" className="btn-primary px-4 py-2 text-xs">
+          <Link href="/onboarding/storage" className="btn-primary w-full px-4 py-2 text-xs sm:w-auto">
             Выбрать режим
           </Link>
         </div>
@@ -478,7 +478,7 @@ export function DashboardClient() {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+            className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm ${
               tab === item.id
                 ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
@@ -502,7 +502,7 @@ export function DashboardClient() {
       )}
 
       {tab === "cards" && storageMode === null && (
-        <div className="surface p-8 text-center">
+        <div className="surface p-6 text-center sm:p-8">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             Сначала выберите режим хранения
           </h2>
@@ -516,7 +516,7 @@ export function DashboardClient() {
       )}
 
       {tab === "cards" && storageMode === "app_only" && (
-        <div className="surface p-8 text-center">
+        <div className="surface p-6 text-center sm:p-8">
           <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
             Карты хранятся только в приложении
           </h2>
@@ -530,18 +530,18 @@ export function DashboardClient() {
 
       {tab === "cards" && storageMode === "server" && (
         <div className="grid gap-6 lg:grid-cols-5">
-          <form onSubmit={handleAddCard} className="surface p-6 lg:col-span-2">
+          <form onSubmit={handleAddCard} className="surface p-4 sm:p-6 lg:col-span-2">
             <h2 className="font-display mb-4 text-base font-bold text-[var(--ink-primary)]">
               Добавить банковскую карту
             </h2>
 
             <div className="space-y-3.5">
-              <label className="block">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs text-[var(--ink-muted)]">Банк</span>
                 <select
                   value={newBankCode}
                   onChange={(e) => setNewBankCode(e.target.value)}
-                  className="field w-full px-3 py-2.5 text-sm"
+                  className="field w-full px-3 py-2.5 text-base sm:text-sm"
                 >
                   {banks.map((b) => (
                     <option
@@ -556,7 +556,7 @@ export function DashboardClient() {
               </label>
 
               {newBankCode === "custom" && (
-                <label className="block">
+                <label className="block min-w-0">
                   <span className="mb-1 block text-xs text-[var(--ink-muted)]">Название банка</span>
                   <input
                     type="text"
@@ -564,12 +564,12 @@ export function DashboardClient() {
                     value={newCustomBankName}
                     onChange={(e) => setNewCustomBankName(e.target.value)}
                     placeholder="Например: Почта Банк"
-                    className="field w-full px-3 py-2.5 text-sm"
+                    className="field w-full px-3 py-2.5 text-base sm:text-sm"
                   />
                 </label>
               )}
 
-              <label className="block">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs text-[var(--ink-muted)]">
                   Номер карты (без срока и CVV)
                 </span>
@@ -579,7 +579,7 @@ export function DashboardClient() {
                   value={newCardNumber}
                   onChange={(e) => setNewCardNumber(e.target.value)}
                   placeholder="2200 7000 0000 0000"
-                  className="field tabular-mono w-full px-3 py-2.5 text-sm"
+                  className="field tabular-mono w-full px-3 py-2.5 text-base sm:text-sm"
                 />
                 {newCardNumber.trim() && (
                   <span
@@ -594,7 +594,7 @@ export function DashboardClient() {
                 )}
               </label>
 
-              <label className="block">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs text-[var(--ink-muted)]">
                   Имя получателя (необязательно)
                 </span>
@@ -604,7 +604,7 @@ export function DashboardClient() {
                   value={newRecipient}
                   onChange={(e) => setNewRecipient(e.target.value)}
                   placeholder="Например: Иван И."
-                  className="field w-full px-3 py-2.5 text-sm"
+                  className="field w-full px-3 py-2.5 text-base sm:text-sm"
                 />
               </label>
             </div>
@@ -623,12 +623,12 @@ export function DashboardClient() {
             </button>
           </form>
 
-          <div className="surface p-6 lg:col-span-3">
+          <div className="surface p-4 sm:p-6 lg:col-span-3">
             <h2 className="font-display mb-4 text-base font-bold text-[var(--ink-primary)]">
               Подключённые карты
             </h2>
             {me.payment_methods.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--ink-muted)]">
+              <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--ink-muted)] sm:p-8">
                 Пока нет ни одной карты. Добавьте первую карту слева, чтобы зрители могли выбирать
                 банк на вашей странице.
               </div>
@@ -637,28 +637,28 @@ export function DashboardClient() {
                 {me.payment_methods.map((card, idx) => (
                   <div
                     key={card.id}
-                    className={`surface-well p-4 ${card.is_enabled ? "" : "opacity-60"}`}
+                    className={`surface-well p-3.5 sm:p-4 ${card.is_enabled ? "" : "opacity-60"}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="h-3 w-3 rounded-full"
+                          className="h-3 w-3 shrink-0 rounded-full"
                           style={{ backgroundColor: card.accent_color }}
                         />
-                        <span className="font-semibold text-[var(--ink-primary)]">
+                        <span className="truncate font-semibold text-[var(--ink-primary)]">
                           {card.bank_name}
                         </span>
-                        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
+                        <span className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
                           {paymentSystemLabel(card.payment_system)}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void handleMoveCard(idx, -1)}
                           disabled={idx === 0}
-                          className="btn-secondary px-2 py-1 text-xs"
+                          className="btn-secondary px-2.5 py-1.5 text-xs sm:px-2 sm:py-1"
                         >
                           ↑
                         </button>
@@ -666,28 +666,28 @@ export function DashboardClient() {
                           type="button"
                           onClick={() => void handleMoveCard(idx, 1)}
                           disabled={idx === me.payment_methods.length - 1}
-                          className="btn-secondary px-2 py-1 text-xs"
+                          className="btn-secondary px-2.5 py-1.5 text-xs sm:px-2 sm:py-1"
                         >
                           ↓
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleToggleCard(card)}
-                          className="btn-secondary px-2.5 py-1 text-xs"
+                          className="btn-secondary px-2.5 py-1.5 text-xs sm:py-1"
                         >
                           {card.is_enabled ? "Скрыть" : "Показать"}
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDeleteCard(card)}
-                          className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-90"
+                          className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-90 sm:py-1"
                         >
                           Удалить
                         </button>
                       </div>
                     </div>
 
-                    <div className="tabular-mono mt-2 text-sm text-[var(--ok)]">
+                    <div className="tabular-mono mt-2 break-all text-sm text-[var(--ok)]">
                       {card.formatted_card}
                     </div>
                     {card.recipient_name && (
@@ -704,36 +704,38 @@ export function DashboardClient() {
       )}
 
       {tab === "page" && (
-        <form onSubmit={handleSavePage} className="surface p-6">
+        <form onSubmit={handleSavePage} className="surface p-4 sm:p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
+            <label className="block min-w-0">
               <span className="mb-1 block text-xs text-[var(--ink-muted)]">
                 Адрес страницы (slug)
               </span>
-              <div className="field flex items-center px-3">
-                <span className="tabular-mono text-xs text-[var(--ink-muted)]">di.mjkey.ru/u/</span>
+              <div className="field flex min-w-0 items-center px-3">
+                <span className="tabular-mono shrink-0 text-xs text-[var(--ink-muted)]">
+                  di.mjkey.ru/u/
+                </span>
                 <input
                   type="text"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
-                  className="tabular-mono w-full bg-transparent py-2.5 pl-1 text-sm text-[var(--ink-primary)] outline-none"
+                  className="tabular-mono min-w-0 flex-1 bg-transparent py-2.5 pl-1 text-base text-[var(--ink-primary)] outline-none sm:text-sm"
                 />
               </div>
             </label>
 
-            <label className="block">
+            <label className="block min-w-0">
               <span className="mb-1 block text-xs text-[var(--ink-muted)]">Заголовок страницы</span>
               <input
                 type="text"
                 maxLength={80}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="field w-full px-3 py-2.5 text-sm"
+                className="field w-full px-3 py-2.5 text-base sm:text-sm"
               />
             </label>
           </div>
 
-          <label className="mt-4 block">
+          <label className="mt-4 block min-w-0">
             <span className="mb-1 block text-xs text-[var(--ink-muted)]">Приветственный текст</span>
             <textarea
               rows={3}
@@ -741,12 +743,12 @@ export function DashboardClient() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Спасибо за поддержку стрима!"
-              className="field w-full px-3 py-2.5 text-sm"
+              className="field w-full px-3 py-2.5 text-base sm:text-sm"
             />
           </label>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block">
+            <label className="block min-w-0">
               <span className="mb-1 block text-xs text-[var(--ink-muted)]">
                 Префикс комментария
               </span>
@@ -755,17 +757,17 @@ export function DashboardClient() {
                 maxLength={64}
                 value={commentPrefix}
                 onChange={(e) => setCommentPrefix(e.target.value)}
-                className="field w-full px-3 py-2.5 text-sm"
+                className="field w-full px-3 py-2.5 text-base sm:text-sm"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-4">
-              <label className="block">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs text-[var(--ink-muted)]">Тема</span>
                 <select
                   value={themePreset}
                   onChange={(e) => setThemePreset(e.target.value)}
-                  className="field w-full px-3 py-2.5 text-sm"
+                  className="field w-full px-3 py-2.5 text-base sm:text-sm"
                 >
                   {THEME_PRESETS.map((t) => (
                     <option
@@ -779,7 +781,7 @@ export function DashboardClient() {
                 </select>
               </label>
 
-              <label className="block">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs text-[var(--ink-muted)]">Акцент</span>
                 <input
                   type="color"
@@ -791,7 +793,7 @@ export function DashboardClient() {
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+          <div className="mt-5 flex flex-col gap-4 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
               <input
                 type="checkbox"
@@ -802,7 +804,11 @@ export function DashboardClient() {
               Публичная страница доната включена
             </label>
 
-            <button type="submit" disabled={pageBusy} className="btn-primary px-6 py-2.5 text-sm">
+            <button
+              type="submit"
+              disabled={pageBusy}
+              className="btn-primary w-full px-6 py-2.5 text-sm sm:w-auto"
+            >
               {pageBusy ? "Сохранение..." : "Сохранить настройки"}
             </button>
           </div>
@@ -810,7 +816,7 @@ export function DashboardClient() {
       )}
 
       {tab === "desktop" && (
-        <div className="surface p-6">
+        <div className="surface p-4 sm:p-6">
           <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
             Десктопный клиент DiDonate для Windows
           </h2>
@@ -819,16 +825,16 @@ export function DashboardClient() {
             OBS-виджеты (AlertBox, озвучку TTS, цели) и при желании дублирует алерты в
             DonationAlerts и Discord.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <a
               href="https://github.com/MjKey/DiDonate/actions"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-primary px-5 py-2.5 text-sm"
+              className="btn-primary w-full px-5 py-2.5 text-sm sm:w-auto"
             >
               Скачать для Windows (GitHub Actions)
             </a>
-            <Link href="/faq" className="btn-secondary px-5 py-2.5 text-sm">
+            <Link href="/faq" className="btn-secondary w-full px-5 py-2.5 text-sm sm:w-auto">
               Как устроен мониторинг банков?
             </Link>
           </div>
@@ -837,7 +843,7 @@ export function DashboardClient() {
 
       {tab === "security" && (
         <div className="space-y-5">
-          <div className="surface p-6">
+          <div className="surface p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
                 Хранение номеров карт
@@ -910,7 +916,7 @@ export function DashboardClient() {
             </div>
           </div>
 
-          <div className="surface flex flex-wrap items-center justify-between gap-4 p-6">
+          <div className="surface flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-6">
             <div>
               <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
                 Активные сессии
@@ -922,13 +928,13 @@ export function DashboardClient() {
             <button
               type="button"
               onClick={() => void handleLogout(true)}
-              className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-opacity hover:opacity-90"
+              className="w-full rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-opacity hover:opacity-90 sm:w-auto"
             >
               Выйти со всех устройств
             </button>
           </div>
 
-          <div className="surface p-6">
+          <div className="surface p-4 sm:p-6">
             <h2 className="font-display mb-3 text-base font-bold text-[var(--ink-primary)]">
               История действий
             </h2>
@@ -953,7 +959,7 @@ export function DashboardClient() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--danger)] bg-[var(--danger-soft)] p-6">
+          <div className="rounded-2xl border border-[var(--danger)] bg-[var(--danger-soft)] p-4 sm:p-6">
             <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
               Удаление аккаунта
             </h2>
@@ -965,7 +971,7 @@ export function DashboardClient() {
               type="button"
               onClick={() => void handleDeleteAccount()}
               disabled={accountBusy}
-              className="mt-4 rounded-lg bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="mt-4 w-full rounded-lg bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-90 disabled:opacity-50 sm:w-auto"
             >
               {accountBusy ? "Удаление..." : "Удалить аккаунт"}
             </button>

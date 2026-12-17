@@ -41,7 +41,7 @@ export function CommentDemo({ banks }: CommentDemoProps) {
   }
 
   return (
-    <section className="surface p-5 sm:p-6">
+    <section className="surface p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-3.5">
         <h2 className="font-display text-base font-semibold text-[var(--ink-primary)] sm:text-lg">
           Конструктор комментария к переводу
@@ -72,7 +72,7 @@ export function CommentDemo({ banks }: CommentDemoProps) {
       </div>
 
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <label className="block">
+        <label className="block min-w-0">
           <span className="mb-1.5 block text-xs text-[var(--ink-muted)]">
             Никнейм (необязательно)
           </span>
@@ -82,11 +82,11 @@ export function CommentDemo({ banks }: CommentDemoProps) {
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             placeholder="Аноним"
-            className="field w-full px-3.5 py-2.5 text-sm"
+            className="field w-full px-3.5 py-2.5 text-base sm:text-sm"
           />
         </label>
 
-        <label className="block">
+        <label className="block min-w-0">
           <span className="mb-1.5 block text-xs text-[var(--ink-muted)]">
             Сообщение (осталось {formatted.remainingForMessage} симв.)
           </span>
@@ -95,7 +95,7 @@ export function CommentDemo({ banks }: CommentDemoProps) {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Текст для стримера..."
-            className="field w-full px-3.5 py-2.5 text-sm"
+            className="field w-full px-3.5 py-2.5 text-base sm:text-sm"
           />
         </label>
       </div>
@@ -116,14 +116,14 @@ export function CommentDemo({ banks }: CommentDemoProps) {
           />
         </div>
 
-        <div className="surface-well flex flex-wrap items-center justify-between gap-3 px-3.5 py-3">
+        <div className="surface-well flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="tabular-mono min-w-0 flex-1 break-words text-xs text-[var(--ok)] sm:text-sm">
             {formatted.text}
           </p>
           <button
             type="button"
             onClick={handleCopy}
-            className="btn-primary shrink-0 px-3.5 py-2 text-xs"
+            className="btn-primary w-full shrink-0 px-3.5 py-2 text-xs sm:w-auto"
           >
             {copied ? "Скопировано" : "Копировать"}
           </button>

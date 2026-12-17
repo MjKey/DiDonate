@@ -89,6 +89,12 @@ pre,
   outline-offset: 2px;
 }
 
+a,
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .studio-ambient {
   --px: 64%;
   --py: 18%;
