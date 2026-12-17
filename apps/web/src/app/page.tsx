@@ -72,7 +72,18 @@ export default async function HomePage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
         {/* Hero */}
         <section className="mb-16 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-5 lg:pt-3">
+          <div className="lg:col-span-5 lg:pt-2">
+            <div className="mb-5 flex items-center gap-3.5">
+              <img
+                src="/logo.png"
+                alt="DiDonate"
+                className="h-14 w-14 rounded-2xl border border-[var(--border-strong)]"
+              />
+              <span className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+                DiDonate
+              </span>
+            </div>
+
             <h1 className="font-display text-4xl font-bold leading-[1.08] text-[var(--ink-primary)] sm:text-[2.85rem]">
               Прямые донаты на карту без комиссий
             </h1>
