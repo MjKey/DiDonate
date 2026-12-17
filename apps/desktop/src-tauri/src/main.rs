@@ -240,8 +240,7 @@ fn main() {
 
             state.alert_queue.start();
 
-            let show_item =
-                MenuItem::with_id(app, "show", "Открыть DiDonate", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Открыть DiDonate", true, None::<&str>)?;
             let initial_pause_label = if state.alert_queue.is_paused() {
                 "Возобновить алерты"
             } else {

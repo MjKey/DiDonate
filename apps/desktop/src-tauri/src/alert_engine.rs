@@ -1,4 +1,4 @@
-﻿use std::collections::VecDeque;
+use std::collections::VecDeque;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -114,13 +114,7 @@ impl AlertQueue {
         let obs_sender = self.obs_sender.clone();
         let db = self.db.clone();
         let alert_duration = self.alert_duration;
-        tokio::spawn(Self::run_loop(
-            inner,
-            receiver,
-            obs_sender,
-            db,
-            alert_duration,
-        ));
+        tokio::spawn(Self::run_loop(inner, receiver, obs_sender, db, alert_duration));
     }
 
     pub fn push(&self, donation: NormalizedDonation) {
@@ -222,11 +216,7 @@ impl AlertQueue {
                 guard.paused = !guard.paused;
             }
             AlertQueueAction::Clear => {
-                inner
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .pending
-                    .clear();
+                inner.lock().unwrap_or_else(|e| e.into_inner()).pending.clear();
             }
             AlertQueueAction::Retry { id } => {
                 let retried = {
@@ -427,9 +417,7 @@ pub fn alert_replay_donation(
         .db
         .get_donation(&donation_id)?
         .ok_or_else(|| "Донат не найден".to_owned())?;
-    state
-        .db
-        .update_donation_alert_status(&stored.id, "queued")?;
+    state.db.update_donation_alert_status(&stored.id, "queued")?;
 
     let donation = NormalizedDonation {
         id: stored.id,
