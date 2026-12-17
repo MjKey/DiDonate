@@ -196,21 +196,15 @@ pub fn moderation_decide(
 
     match decision.as_str() {
         "approve" => {
-            state
-                .db
-                .update_donation_moderation(&stored.id, "approved", "queued", None)?;
+            state.db.update_donation_moderation(&stored.id, "approved", "queued", None)?;
             push_approved_to_queue(&state, stored, true);
         }
         "hide_text" => {
-            state
-                .db
-                .update_donation_moderation(&stored.id, "approved", "queued", Some(None))?;
+            state.db.update_donation_moderation(&stored.id, "approved", "queued", Some(None))?;
             push_approved_to_queue(&state, stored, false);
         }
         "reject" => {
-            state
-                .db
-                .update_donation_moderation(&stored.id, "rejected", "rejected", None)?;
+            state.db.update_donation_moderation(&stored.id, "rejected", "rejected", None)?;
         }
         _ => return Err("Неизвестное решение премодерации".to_owned()),
     }

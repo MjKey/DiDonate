@@ -8,9 +8,7 @@ use tauri::State;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use crate::local_db::{
-    AlertVariationRecord, DonationGoalRecord, LocalDb, StatsSummary,
-};
+use crate::local_db::{AlertVariationRecord, DonationGoalRecord, LocalDb, StatsSummary};
 use crate::AppState;
 
 const ALLOWED_MEDIA_EXTS: &[&str] = &["png", "gif", "webp", "webm", "mp4", "mp3", "wav", "ogg"];
@@ -585,18 +583,9 @@ mod tests {
             ),
         ];
 
-        assert_eq!(
-            select_variation(&list, 66_600, "tbank", false).name,
-            "666 Meme"
-        );
-        assert_eq!(
-            select_variation(&list, 70_000, "tbank", false).name,
-            "500-1000"
-        );
-        assert_eq!(
-            select_variation(&list, 10_000, "tbank", false).name,
-            "Default"
-        );
+        assert_eq!(select_variation(&list, 66_600, "tbank", false).name, "666 Meme");
+        assert_eq!(select_variation(&list, 70_000, "tbank", false).name, "500-1000");
+        assert_eq!(select_variation(&list, 10_000, "tbank", false).name, "Default");
     }
 
     #[test]
@@ -619,9 +608,6 @@ mod tests {
         assert!(validate_media_filename("../secret.png").is_err());
         assert!(validate_media_filename("sub/file.mp3").is_err());
         assert!(validate_media_filename("script.exe").is_err());
-        assert_eq!(
-            validate_media_filename("alert_01.gif").unwrap(),
-            "alert_01.gif"
-        );
+        assert_eq!(validate_media_filename("alert_01.gif").unwrap(), "alert_01.gif");
     }
 }

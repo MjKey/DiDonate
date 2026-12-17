@@ -1,4 +1,4 @@
-use std::process::{Child, Command};
+use std::process::Child;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -194,6 +194,7 @@ impl TtsRuntime {
 #[cfg(windows)]
 fn launch_tts_process(settings: &TtsSettings, text: &str) -> Option<Child> {
     use std::os::windows::process::CommandExt;
+    use std::process::Command;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 

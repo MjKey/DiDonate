@@ -147,8 +147,8 @@ fn authorized(headers: &HeaderMap, query: &WidgetQuery, state: &ServerState) -> 
         .and_then(|v| v.to_str().ok())
         .and_then(|raw| raw.strip_prefix("Bearer "))
         .map(str::trim);
-    let token_ok = query.token.as_deref() == Some(&state.token)
-        || bearer_token == Some(&state.token);
+    let token_ok = query.token.as_deref() == Some(state.token.as_str())
+        || bearer_token == Some(state.token.as_str());
     host_ok && origin_ok && token_ok
 }
 
@@ -311,10 +311,7 @@ async fn api_stats(
     if !authorized(&headers, &query, &state) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let stats = state
-        .db
-        .as_deref()
-        .and_then(|db| db.stats_summary().ok());
+    let stats = state.db.as_deref().and_then(|db| db.stats_summary().ok());
     Json(serde_json::json!({ "stats": stats })).into_response()
 }
 

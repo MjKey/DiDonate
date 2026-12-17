@@ -182,6 +182,7 @@ impl BankManager {
         slot.last_event_at = Some(Utc::now().to_rfc3339());
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn ingest_transactions_inner(
         &self,
         db: &LocalDb,
@@ -354,12 +355,11 @@ fn extract_https_host(url: &str) -> Option<String> {
 
 fn comment_prefix_for(state: &AppState) -> String {
     state
-        .sync
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .profile
-        .as_ref()
-        .map(|p| p.page.comment_prefix.clone())
+        .db
+        .load_profile()
+        .ok()
+        .flatten()
+        .map(|p| p.page.comment_prefix)
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| donate_core::DEFAULT_COMMENT_PREFIX.to_owned())
 }
@@ -429,7 +429,7 @@ pub async fn bank_open(
     let nav_custom_host = allowed_custom_host.clone();
     let title = format!("DiDonate — {} (Защищённый режим)", find_bank(bank).name);
 
-    let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed_url))
+    let window = WebviewWindowBuilder::new(&app, label.as_str(), WebviewUrl::External(parsed_url))
         .title(title)
         .inner_size(1100.0, 760.0)
         .data_directory(profile_dir)
