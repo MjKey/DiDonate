@@ -432,7 +432,11 @@ pub async fn bank_open(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .ok_or_else(|| "Укажите HTTPS-адрес банка для универсального адаптера".to_owned())?;
-        raw.to_owned()
+        if raw.starts_with("https://") || raw.starts_with("http://") {
+            raw.to_owned()
+        } else {
+            format!("https://{raw}")
+        }
     } else {
         adapter_meta(bank).start_url.to_owned()
     };
@@ -516,7 +520,7 @@ pub async fn bank_open(
         .build()
         .map_err(|err| format!("Не удалось открыть окно банка: {err}"))?;
 
-    crate::russian_ca::attach_webview2_cert_handler(&window, bank, allowed_custom_host, dev_mode);
+    crate::russian_ca::attach_webview2_cert_handler(&window);
     let _ = window.navigate(parsed_url);
 
     let affinity = if dev_mode {

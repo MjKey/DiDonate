@@ -172,12 +172,25 @@ pub fn is_url_allowed(bank: BankCode, url: &str, custom_allowed_host: Option<&st
             .map(normalize_host)
             .filter(|h| !h.is_empty())
         {
-            return clean_host == allowed || clean_host.ends_with(&format!(".{allowed}"));
+            let base = registrable_domain(&allowed);
+            return clean_host == base || clean_host.ends_with(&format!(".{base}"));
         }
         return false;
     }
 
     is_domain_allowed(bank, &clean_host)
+}
+
+fn registrable_domain(host: &str) -> &str {
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return host;
+    }
+    let parts: Vec<&str> = host.split('.').collect();
+    if parts.len() <= 2 {
+        return host;
+    }
+    let tail_len = parts[parts.len() - 2].len() + 1 + parts[parts.len() - 1].len();
+    &host[host.len() - tail_len..]
 }
 
 pub fn next_poll_delay_ms(seed_u64: u64) -> u64 {
@@ -263,10 +276,20 @@ mod tests {
             "https://online.mybank.ru/history",
             Some("mybank.ru")
         ));
+        assert!(is_url_allowed(
+            BankCode::Custom,
+            "https://passport.yandex.ru/auth",
+            Some("bank.yandex.ru")
+        ));
         assert!(!is_url_allowed(
             BankCode::Custom,
             "https://evil.ru/history",
             Some("mybank.ru")
+        ));
+        assert!(!is_url_allowed(
+            BankCode::Custom,
+            "https://evil.com/auth",
+            Some("bank.yandex.ru")
         ));
     }
 

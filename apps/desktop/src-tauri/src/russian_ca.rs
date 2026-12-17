@@ -2,7 +2,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use donate_core::BankCode;
 use rustls_pki_types::{CertificateDer, ServerName, UnixTime};
 use serde::Serialize;
 use webpki::{anchor_from_trusted_cert, EndEntityCert, KeyUsage, ALL_VERIFICATION_ALGS};
@@ -129,12 +128,7 @@ fn current_unix_seconds() -> u64 {
 }
 
 #[cfg(target_os = "windows")]
-pub fn attach_webview2_cert_handler(
-    window: &tauri::WebviewWindow,
-    bank: BankCode,
-    custom_host: Option<String>,
-    dev_mode: bool,
-) {
+pub fn attach_webview2_cert_handler(window: &tauri::WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_14, COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW,
         COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID,
@@ -169,10 +163,6 @@ pub fn attach_webview2_cert_handler(
                     return Ok(());
                 }
                 let uri = take_pwstr(uri_pwstr);
-                if !dev_mode && !bank_adapters::is_url_allowed(bank, &uri, custom_host.as_deref()) {
-                    return Ok(());
-                }
-
                 let Ok(parsed_uri) = tauri::Url::parse(&uri) else {
                     return Ok(());
                 };
@@ -227,13 +217,8 @@ pub fn attach_webview2_cert_handler(
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn attach_webview2_cert_handler(
-    window: &tauri::WebviewWindow,
-    bank: BankCode,
-    custom_host: Option<String>,
-    dev_mode: bool,
-) {
-    let _ = (window, bank, custom_host, dev_mode);
+pub fn attach_webview2_cert_handler(window: &tauri::WebviewWindow) {
+    let _ = window;
 }
 
 #[cfg(target_os = "windows")]

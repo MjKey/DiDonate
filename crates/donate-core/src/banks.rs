@@ -69,12 +69,33 @@ pub struct BankMeta {
     pub priority: u8,
 }
 
-static TBANK_DOMAINS: &[&str] = &["tbank.ru", "*.tbank.ru", "tinkoff.ru", "*.tinkoff.ru"];
-static SBER_DOMAINS: &[&str] = &["online.sberbank.ru", "*.sberbank.ru", "id.sber.ru"];
+static TBANK_DOMAINS: &[&str] = &[
+    "tbank.ru",
+    "*.tbank.ru",
+    "tinkoff.ru",
+    "*.tinkoff.ru",
+    "cdn-tinkoff.ru",
+    "*.cdn-tinkoff.ru",
+    "t-static.ru",
+    "*.t-static.ru",
+];
+static SBER_DOMAINS: &[&str] = &[
+    "online.sberbank.ru",
+    "*.sberbank.ru",
+    "id.sber.ru",
+    "*.sber.ru",
+    "*.sbrf.ru",
+];
 static ALFA_DOMAINS: &[&str] = &["web.alfabank.ru", "*.alfabank.ru", "alfabank.ru"];
 static VTB_DOMAINS: &[&str] = &["online.vtb.ru", "*.vtb.ru"];
 static OZON_DOMAINS: &[&str] = &["finance.ozon.ru", "*.ozon.ru"];
-static YANDEX_DOMAINS: &[&str] = &["bank.yandex.ru", "passport.yandex.ru"];
+static YANDEX_DOMAINS: &[&str] = &[
+    "bank.yandex.ru",
+    "pay.yandex.ru",
+    "passport.yandex.ru",
+    "id.yandex.ru",
+    "*.yandex.ru",
+];
 static RAIF_DOMAINS: &[&str] = &["online.raiffeisen.ru", "*.raiffeisen.ru"];
 static CUSTOM_DOMAINS: &[&str] = &[];
 

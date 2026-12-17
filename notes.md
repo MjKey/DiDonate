@@ -275,6 +275,11 @@
     - Добавлены Tauri-команды `certs_get_russian_ca_status` (проверка по SHA-1 отпечаткам через `certutil -user -store` / `-store`) и `certs_install_russian_ca` (установка Root + Sub + Sub 2024 в хранилище текущего пользователя Windows с системным подтверждением).
   - **`apps/desktop/src-tauri/src/bank_manager.rs` и `main.rs`:** окно банка теперь инициализируется на `about:blank` с подключением обработчика сертификатов до первого перехода на URL банка, чтобы не было гонки при старте.
   - **`apps/desktop/src/App.tsx`:** во вкладке «Мониторинг банков» добавлена карточка статуса сертификатов Минцифры с кнопкой «Установить в Windows» и ссылкой на `https://www.gosuslugi.ru/crt`.
+  - **Фикс белого экрана Т-Банка и поддоменов для «Другой банк» (`russian_ca.rs`, `bank_manager.rs`, `crates/donate-core/src/banks.rs`, `crates/bank-adapters/src/lib.rs`):**
+    - В `attach_webview2_cert_handler` убрана лишняя фильтрация `is_url_allowed` по URL подзапроса (чтобы CDN-скрипты и ассеты Т-Банка на `*.cdn-tinkoff.ru` с сертификатом Минцифры не блокировались и не давали белый экран), оставлена строгая криптографическая проверка по `Russian Trusted Root CA`.
+    - В `donate-core` расширены белые списки CDN/SSO-доменов (`*.cdn-tinkoff.ru`, `*.t-static.ru`, `*.sber.ru`, `*.sbrf.ru`, `pay.yandex.ru`, `id.yandex.ru`, `*.yandex.ru`).
+    - Для `BankCode::Custom` добавлено автоматическое добавление `https://` при вводе домена без схемы и разрешение поддоменов того же корневого домена (`registrable_domain`, например `bank.yandex.ru` -> `passport.yandex.ru`).
+
 
 
 
