@@ -13,8 +13,6 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-const ALERT_QUEUE_CAPACITY: usize = 64;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AlertQueueAction {
@@ -145,9 +143,9 @@ impl AlertQueue {
         let payload = serde_json::json!({
             "type": "donation",
             "payload": {
-                "donor_name": alert.donation.donor_name.as_ref().map(|s| s.as_str()).unwrap_or("Аноним"),
+                "donor_name": alert.donation.donor_name.as_deref().unwrap_or("Аноним"),
                 "amount_formatted": format_amount(alert.donation.amount_minor, &alert.donation.currency),
-                "message": alert.donation.message.as_ref().map(|s| s.as_str()).unwrap_or(""),
+                "message": alert.donation.message.as_deref().unwrap_or(""),
             }
         });
         let _ = obs_sender.send(payload.to_string());
