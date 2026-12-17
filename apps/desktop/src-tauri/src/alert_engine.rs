@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::Utc;
+use donate_core::BankCode;
 use integrations::NormalizedDonation;
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -143,9 +144,9 @@ impl AlertQueue {
         let payload = serde_json::json!({
             "type": "donation",
             "payload": {
-                "donor_name": alert.donation.donor_name.unwrap_or_else(|| "Аноним".to_owned()),
+                "donor_name": alert.donation.donor_name.as_ref().map(|s| s.as_str()).unwrap_or("Аноним"),
                 "amount_formatted": format_amount(alert.donation.amount_minor, &alert.donation.currency),
-                "message": alert.donation.message.unwrap_or_default(),
+                "message": alert.donation.message.as_ref().map(|s| s.as_str()).unwrap_or(""),
             }
         });
         let _ = obs_sender.send(payload.to_string());
@@ -195,8 +196,8 @@ pub async fn alert_test_donation(
         bank_code: input
             .bank_code
             .as_deref()
-            .and_then(|c| crate::donate_core::BankCode::from_str(c).ok())
-            .unwrap_or(crate::donate_core::BankCode::Tbank),
+            .and_then(|c| BankCode::from_str(c).ok())
+            .unwrap_or(BankCode::Tbank),
         amount_minor: input.amount_minor.max(1),
         currency: input.currency.unwrap_or_else(|| "RUB".to_owned()),
         donor_name: input.donor_name.filter(|s| !s.trim().is_empty()),
@@ -211,14 +212,20 @@ pub async fn alert_test_donation(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::sync::broadcast;
+
+    fn make_queue() -> AlertQueue {
+        let (sender, _) = broadcast::channel(4);
+        AlertQueue::new(sender)
+    }
 
     #[tokio::test]
     async fn queue_push_and_skip() {
-        let queue = AlertQueue::new();
+        let queue = make_queue();
         let donation = NormalizedDonation {
             id: "1".to_owned(),
             dedup_key: "test-1".to_owned(),
-            bank_code: crate::donate_core::BankCode::Tbank,
+            bank_code: BankCode::Tbank,
             amount_minor: 1000,
             currency: "RUB".to_owned(),
             donor_name: Some("Test".to_owned()),
