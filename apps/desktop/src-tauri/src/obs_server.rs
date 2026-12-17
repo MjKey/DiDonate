@@ -71,6 +71,10 @@ impl ObsRuntime {
         })
     }
 
+    pub fn sender(&self) -> broadcast::Sender<String> {
+        self.state.events.clone()
+    }
+
     pub fn start(&self) {
         let runtime = self.clone();
         tauri::async_runtime::spawn(async move {

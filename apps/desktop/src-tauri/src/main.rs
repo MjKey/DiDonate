@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod alert_engine;
 mod api_client;
 mod auth;
 mod local_db;
@@ -13,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use alert_engine::AlertQueue;
 use api_client::{ApiClient, StorageModeResponse};
 use bank_adapters::BankSessionState;
 use donate_core::{
@@ -44,6 +46,7 @@ pub struct AppState {
     pub sync: Arc<Mutex<sync::SyncState>>,
     pub relay: Arc<RelayRuntime>,
     pub obs: Arc<ObsRuntime>,
+    pub alert_queue: Arc<AlertQueue>,
     pub login_in_progress: Arc<AtomicBool>,
 }
 
@@ -66,6 +69,7 @@ impl AppState {
             ..Default::default()
         }));
         let obs = Arc::new(ObsRuntime::new()?);
+        let alert_queue = Arc::new(AlertQueue::new(obs.sender()));
         Ok(Self {
             api,
             db,
@@ -73,6 +77,7 @@ impl AppState {
             sync,
             relay: Arc::new(RelayRuntime::default()),
             obs,
+            alert_queue,
             login_in_progress: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -261,7 +266,10 @@ fn main() {
             sync::set_publish_enabled,
             sync::switch_to_app_only,
             sync::import_cards_to_server,
-            obs_server::obs_status
+            obs_server::obs_status,
+            alert_engine::alert_queue_status,
+            alert_engine::alert_queue_action,
+            alert_engine::alert_test_donation
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiDonate desktop application");
