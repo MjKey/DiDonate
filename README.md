@@ -7,7 +7,7 @@
 **Прямые донаты стримерам на банковскую карту без комиссий посредников**  
 Приватный QR-код • Локальный клиент для Windows • Виджеты OBS и озвучка TTS • DonationAlerts
 
-[![CI — Test, Build & Artifacts](https://img.shields.io/github/actions/workflow/status/MjKey/DiDonate/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20%26%20Build)](https://github.com/MjKey/DiDonate/actions/workflows/ci.yml)
+[![CI - Test, Build & Artifacts](https://img.shields.io/github/actions/workflow/status/MjKey/DiDonate/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20%26%20Build)](https://github.com/MjKey/DiDonate/actions/workflows/ci.yml)
 [![Deploy to di.mjkey.ru](https://img.shields.io/github/actions/workflow/status/MjKey/DiDonate/deploy.yml?branch=main&style=for-the-badge&logo=docker&logoColor=white&label=Deploy)](https://github.com/MjKey/DiDonate/actions/workflows/deploy.yml)
 [![Live Site](https://img.shields.io/badge/%D0%A1%D0%B0%D0%B9%D1%82-di.mjkey.ru-F43F8E?style=for-the-badge&logo=twitch&logoColor=white)](https://di.mjkey.ru)
 [![Download Windows App](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows_Client-FF9A76?style=for-the-badge&logo=windows&logoColor=110D1C)](https://github.com/MjKey/DiDonate/actions/workflows/ci.yml)
@@ -35,9 +35,9 @@
 
 | Направление | Что умеет DiDonate |
 | :--- | :--- |
-| **0% комиссии платформы** | Деньги идут напрямую от зрителя на карту стримера — сервис не удерживает процент и не хранит средства. |
+| **0% комиссии платформы** | Деньги идут напрямую от зрителя на карту стримера - сервис не удерживает процент и не хранит средства. |
 | **Персональная донат-страница** | Быстрый вход через Twitch, выбор банков (Т-Банк, Сбербанк, Альфа-Банк и др.), настройка темы, текста и короткой ссылки `/u/<slug>`. |
-| **Приватный QR и Mobile Mode** | Донатер сканирует QR телефоном и в два нажатия копирует номер карты и комментарий — ник и сообщение остаются в браузере и не сохраняются на сервере. |
+| **Приватный QR и Mobile Mode** | Донатер сканирует QR телефоном и в два нажатия копирует номер карты и комментарий - ник и сообщение остаются в браузере и не сохраняются на сервере. |
 | **Два режима хранения карт** | **«На сервере»** (страница работает 24/7) или **«Только через приложение»** (реквизиты хранятся локально на ПК и передаются странице только при запущенном клиенте). |
 | **Безопасный мониторинг банков** | Встроенные изолированные окна (WebView2) в режиме только чтения, фильтр официальных доменов банка, скрытие окон от захвата экрана в OBS/Discord и размытие баланса. |
 | **OBS-виджеты и TTS** | Локальный сервер для Browser Source: конструктор вариаций AlertBox с медиафайлами и анимациями, полосы целей (Donation Goal), статистика, бегущая строка, `.txt` StreamLabels и озвучка (Windows TTS / локальный ONNX / BYOK). |
@@ -109,7 +109,7 @@ $env:DIDONATE_API_URL = "https://donate.example.com"
 Весь стек DiDonate готов к запуску на собственном VPS или домашнем сервере через Docker Compose:
 
 1. Скопируйте [infra/.env.example](infra/.env.example) в `.env` и заполните параметры PostgreSQL и Twitch OAuth.
-2. Настройте домен и проксирование (пример конфига — [infra/nginx/di.mjkey.ru.conf](infra/nginx/di.mjkey.ru.conf), внутренние порты: Web `127.0.0.1:3110`, API `127.0.0.1:3111`).
+2. Настройте домен и проксирование (пример конфига - [infra/nginx/di.mjkey.ru.conf](infra/nginx/di.mjkey.ru.conf), внутренние порты: Web `127.0.0.1:3110`, API `127.0.0.1:3111`).
 3. Запустите сервисы по инструкции [infra/README.md](infra/README.md) с использованием [infra/docker-compose.prod.yml](infra/docker-compose.prod.yml).
 4. Для регулярного обслуживания доступны готовые скрипты резервного копирования [infra/scripts/backup-postgres.sh](infra/scripts/backup-postgres.sh) и ротации сессий [infra/scripts/rotate-sessions.sh](infra/scripts/rotate-sessions.sh).
 

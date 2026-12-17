@@ -13,7 +13,7 @@ export function StudioAmbient() {
     if (motionQuery.matches) return;
 
     let rafId = 0;
-    let nextX = 62;
+    let nextX = 64;
     let nextY = 18;
 
     const apply = () => {

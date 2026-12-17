@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MeResponse } from "@/lib/types";
 
-export function HeaderAuthButton() {
+interface HeaderAuthButtonProps {
+  pill?: boolean;
+}
+
+export function HeaderAuthButton({ pill = false }: HeaderAuthButtonProps) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -16,9 +20,13 @@ export function HeaderAuthButton() {
       .finally(() => setLoaded(true));
   }, []);
 
+  const radiusClass = pill ? "rounded-full px-4 py-2" : "rounded-xl px-4 py-2";
+
   if (!loaded) {
     return (
-      <span className="inline-block rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink-muted)]">
+      <span
+        className={`inline-block shrink-0 border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-xs font-medium text-[var(--ink-muted)] ${radiusClass}`}
+      >
         Загрузка...
       </span>
     );
@@ -26,12 +34,17 @@ export function HeaderAuthButton() {
 
   if (me) {
     return (
-      <Link href="/dashboard" className="btn-primary px-3.5 py-1.5 text-xs sm:text-sm">
+      <Link
+        href="/dashboard"
+        className={`btn-primary shrink-0 whitespace-nowrap text-xs sm:text-sm ${
+          pill ? "!rounded-full !px-4 !py-1.5" : "!px-3.5 !py-1.5"
+        }`}
+      >
         {me.user.avatar_url && (
           <img
             src={me.user.avatar_url}
             alt={me.user.display_name}
-            className="h-5 w-5 rounded-full border border-[var(--border-strong)]"
+            className="h-5 w-5 rounded-full border border-white/40"
             referrerPolicy="no-referrer"
           />
         )}
@@ -41,7 +54,12 @@ export function HeaderAuthButton() {
   }
 
   return (
-    <a href="/api/v1/auth/twitch" className="btn-primary px-4 py-1.5 text-xs sm:text-sm">
+    <a
+      href="/api/v1/auth/twitch"
+      className={`btn-primary shrink-0 whitespace-nowrap text-xs sm:text-sm ${
+        pill ? "!rounded-full !px-4 !py-1.5" : "!px-4 !py-1.5"
+      }`}
+    >
       Войти через Twitch
     </a>
   );

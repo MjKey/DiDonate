@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CommentDemo } from "@/components/CommentDemo";
+import { FloatingOrbNav } from "@/components/FloatingOrbNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { BankOption, FALLBACK_BANKS } from "@/lib/comment";
 
 export const dynamic = "force-dynamic";
@@ -67,17 +67,17 @@ export default async function HomePage() {
 
   return (
     <>
-      <SiteHeader active="home" />
+      <FloatingOrbNav active="home" />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:py-14">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
         {/* Hero */}
         <section className="mb-16 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-5 lg:pt-2">
-            <h1 className="font-display text-3xl font-bold leading-[1.1] text-[var(--ink-primary)] sm:text-4xl lg:text-[2.75rem]">
+          <div className="lg:col-span-5 lg:pt-3">
+            <h1 className="font-display text-4xl font-bold leading-[1.08] text-[var(--ink-primary)] sm:text-[2.85rem]">
               Прямые донаты на карту без комиссий
             </h1>
 
-            <p className="mt-4 max-w-[46ch] text-base leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-4 max-w-[44ch] text-base leading-relaxed text-[var(--ink-secondary)]">
               Зрители переводят напрямую на вашу карту, а приложение для Windows отслеживает
               поступления и запускает алерты в OBS.
             </p>
@@ -140,27 +140,27 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Quiet FAQ & Self-host band */}
-        <section className="surface flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
+        {/* Contrast Dark Studio-Ink Callout */}
+        <section className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-[var(--bg-contrast)] p-7 text-[var(--ink-on-dark)] sm:p-10">
           <div className="max-w-2xl">
-            <h2 className="font-display text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
+            <h2 className="font-display text-xl font-bold text-[var(--ink-on-dark)] sm:text-2xl">
               Прозрачное хранение данных и свой сервер
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-on-dark)] opacity-80">
               В разделе F.A.Q. разобрано, какие данные хранятся на сервере, как устроен безопасный
               мониторинг банков на вашем ПК и как развернуть DiDonate на собственном домене.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Link href="/faq" className="btn-primary px-5 py-2.5 text-sm">
+            <Link href="/faq" className="btn-primary px-5 py-3 text-sm">
               Открыть F.A.Q.
             </Link>
             <a
               href="https://github.com/MjKey/DiDonate"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-secondary px-5 py-2.5 text-sm"
+              className="inline-flex items-center justify-center rounded-xl border border-white/20 px-5 py-3 font-display text-sm font-medium text-[var(--ink-on-dark)] transition-colors hover:border-[var(--accent)]"
             >
               Исходный код
             </a>

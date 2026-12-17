@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FaqAccordion } from "@/components/FaqAccordion";
+import { FloatingOrbNav } from "@/components/FloatingOrbNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   title: "F.A.Q. и безопасность — DiDonate",
@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 export default function FaqPage() {
   return (
     <>
-      <SiteHeader active="faq" />
+      <FloatingOrbNav active="faq" />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:py-14">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
         <section className="mb-10">
           <h1 className="font-display text-3xl font-bold text-[var(--ink-primary)] sm:text-4xl">
             Частые вопросы и безопасность
@@ -47,7 +47,7 @@ export default function FaqPage() {
             <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
               Только на вашем компьютере
             </h2>
-            <p className="mt-1 text-xs text-[var(--ok)]">
+            <p className="mt-1 text-xs font-medium text-[var(--ok)]">
               Никогда не отправляется на сервер DiDonate
             </p>
             <ul className="mt-4 space-y-2 text-sm text-[var(--ink-secondary)]">
@@ -63,12 +63,12 @@ export default function FaqPage() {
           <FaqAccordion />
         </section>
 
-        <section className="surface flex flex-wrap items-center justify-between gap-5 p-6 sm:p-8">
+        <section className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-[var(--bg-contrast)] p-7 text-[var(--ink-on-dark)] sm:p-9">
           <div className="max-w-xl">
-            <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
+            <h2 className="font-display text-xl font-bold text-[var(--ink-on-dark)]">
               Хотите поднять DiDonate на своём домене?
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-on-dark)] opacity-80">
               В репозитории есть готовый Docker Compose, конфигурация Nginx и подробная инструкция
               для автономного развёртывания.
             </p>
@@ -82,7 +82,10 @@ export default function FaqPage() {
             >
               Открыть GitHub
             </a>
-            <Link href="/" className="btn-secondary px-5 py-2.5 text-sm">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center rounded-xl border border-white/20 px-5 py-2.5 font-display text-sm font-medium text-[var(--ink-on-dark)] transition-colors hover:border-[var(--accent)]"
+            >
               На главную
             </Link>
           </div>

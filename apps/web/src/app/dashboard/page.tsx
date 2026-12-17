@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { DashboardClient } from "@/components/DashboardClient";
+import { FloatingOrbNav } from "@/components/FloatingOrbNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "Личный кабинет - DiDonate",
+  title: "Личный кабинет — DiDonate",
 };
 
 export default function DashboardPage() {
   return (
     <>
-      <SiteHeader active="dashboard" />
+      <FloatingOrbNav active="dashboard" />
       <DashboardClient />
       <SiteFooter />
     </>

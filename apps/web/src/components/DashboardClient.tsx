@@ -80,7 +80,7 @@ export function DashboardClient() {
   const [description, setDescription] = useState("");
   const [commentPrefix, setCommentPrefix] = useState(DEFAULT_COMMENT_PREFIX);
   const [themePreset, setThemePreset] = useState("peach");
-  const [themeAccent, setThemeAccent] = useState("#F28B66");
+  const [themeAccent, setThemeAccent] = useState("#E64E32");
   const [maxNickLen, setMaxNickLen] = useState(32);
   const [maxMsgLen, setMaxMsgLen] = useState(150);
   const [isPublished, setIsPublished] = useState(true);
@@ -94,7 +94,7 @@ export function DashboardClient() {
     setDescription(data.page.description);
     setCommentPrefix(data.page.comment_prefix || DEFAULT_COMMENT_PREFIX);
     setThemePreset(data.page.theme_json?.preset ?? "peach");
-    setThemeAccent(data.page.theme_json?.accent ?? "#F28B66");
+    setThemeAccent(data.page.theme_json?.accent ?? "#E64E32");
     setMaxNickLen(data.page.max_nick_len);
     setMaxMsgLen(data.page.max_msg_len);
     setIsPublished(data.page.is_published);
@@ -364,7 +364,7 @@ export function DashboardClient() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-16 text-center text-sm text-[var(--ink-muted)]">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-5 pb-16 pt-28 text-center text-sm text-[var(--ink-muted)]">
         Загрузка личного кабинета...
       </main>
     );
@@ -372,7 +372,7 @@ export function DashboardClient() {
 
   if (!me) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-5 py-16">
+      <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-5 pb-16 pt-28">
         <div className="surface w-full p-8 text-center">
           <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">
             Личный кабинет DiDonate
@@ -407,7 +407,7 @@ export function DashboardClient() {
         : "не выбран";
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-14 pt-24 sm:pt-28">
       <div className="surface mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3.5">
           {me.user.avatar_url && (
@@ -610,7 +610,7 @@ export function DashboardClient() {
             </div>
 
             <p className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-xs leading-relaxed text-[var(--ink-muted)]">
-              Указывайте только номер карты — срок действия и CVV-код не нужны. Для донатов удобно
+              Указывайте только номер карты - срок действия и CVV-код не нужны. Для донатов удобно
               использовать отдельную дебетовую карту.
             </p>
 
@@ -882,7 +882,7 @@ export function DashboardClient() {
                   {me.payment_methods.length > 0 && (
                     <span className="text-xs text-[var(--ink-muted)]">
                       {storageModeState?.can_switch_to_app_only
-                        ? "Приложение подключено — карты можно перенести на ПК."
+                        ? "Приложение подключено - карты можно перенести на ПК."
                         : storageModeState?.app_online
                           ? "Нажмите «Синхронизировать» в приложении и повторите."
                           : "Чтобы перенести карты, запустите приложение DiDonate на ПК."}

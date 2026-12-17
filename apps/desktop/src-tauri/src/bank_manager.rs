@@ -473,7 +473,7 @@ pub async fn bank_open(
     let nav_state = state.inner().clone();
     let nav_custom_host = allowed_custom_host.clone();
     let title = if dev_mode {
-        format!("DiDonate — {} [DEV]", find_bank(bank).name)
+        format!("DiDonate - {} [DEV]", find_bank(bank).name)
     } else {
         format!("DiDonate - {} (Защищённый режим)", find_bank(bank).name)
     };

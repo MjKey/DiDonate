@@ -8,13 +8,13 @@ export function SiteFooter({ banksCount }: SiteFooterProps) {
   return (
     <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-[var(--ink-muted)]">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <img
             src="/logo.png"
             alt="DiDonate"
-            className="h-6 w-6 rounded-md border border-[var(--border-subtle)]"
+            className="h-6 w-6 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-contrast)] p-0.5"
           />
-          <span className="font-medium text-[var(--ink-secondary)]">DiDonate</span>
+          <span className="font-semibold text-[var(--ink-primary)]">DiDonate</span>
           <span>Прямые переводы на карту без комиссий</span>
           {typeof banksCount === "number" && <span>Банков в системе: {banksCount}</span>}
         </div>

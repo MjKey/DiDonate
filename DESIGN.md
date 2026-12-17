@@ -1,41 +1,32 @@
-# DiDonate Design System — Broadcast Desk / Studio Hardware
+# DiDonate Design System — Porcelain Studio & Circular Orb Nav
 
-Built under **Hallmark** + **Impeccable** craft & dark-mode discipline: no purple-neon slop, no glassmorphism halos, no decorative filler. Every color and font flows from `:root` tokens.
+Built under **Hallmark** + **Impeccable** craft discipline in a fresh, sunlit light-porcelain studio palette. Every color and font flows strictly from `:root` tokens.
 
 ## Palette & Surfaces
 
-Dark theme built on elevation lightness (+3% steps) and crisp hairline borders instead of drop-shadow glow:
-
 | Token | Value | Role |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#121014` | Primary studio canvas (never `#000`) |
-| `--bg-surface` | `#1A171E` | Elevated cards and panels (lighter than canvas) |
-| `--bg-surface-2` | `#221E28` | Wells, inputs, control groups |
-| `--border-subtle` | `#2E2836` | Hairline container borders and horizontal rules |
-| `--border-strong` | `#42394D` | Interactive control borders |
-| `--ink-primary` | `#F3EEF6` | Primary text and headings (never `#fff`) |
-| `--ink-secondary` | `#B5ABC0` | Secondary prose and descriptions |
-| `--ink-muted` | `#827890` | Form captions and quiet metadata |
-| `--accent` | `#F28B66` | Primary peach CTA and active indicator |
-| `--accent-hover` | `#F79E7D` | Hover fill for primary buttons |
-| `--accent-ink` | `#181214` | High-contrast text inside `--accent` controls |
-| `--accent-soft` | `rgba(242, 139, 102, 0.12)` | Subtle active background tint |
-| `--rose` | `#C95B8A` | Restrained secondary badge/tag tone |
-| `--ok` | `#4EC496` | Positive confirmation and copied states |
-| `--danger` | `#E56B7A` | Errors and destructive actions |
+| `--bg-canvas` | `#f7f7fa` | Primary airy porcelain canvas |
+| `--bg-surface` | `#ffffff` | Elevated cards and panels |
+| `--bg-surface-2` | `#efedf5` | Tactile wells, inputs, recessed pills |
+| `--bg-contrast` | `#16141e` | Bold dark studio-ink band and orb menu frame |
+| `--border-subtle` | `#e4e1ed` | Hairline container borders and horizontal rules |
+| `--border-strong` | `#cdc7dc` | Secondary button and control borders |
+| `--ink-primary` | `#16141e` | Primary text and headings |
+| `--ink-secondary` | `#4e4960` | Body prose and descriptions |
+| `--ink-muted` | `#756f87` | Form captions and quiet metadata |
+| `--ink-on-dark` | `#f7f6fb` | High-contrast ink inside `--bg-contrast` surfaces |
+| `--accent` | `#e64e32` | Coral-peach primary CTA fill (≥4.6:1 with white ink) |
+| `--accent-hover` | `#d13e23` | Hover fill for primary buttons |
+| `--accent-ink` | `#ffffff` | Text inside `--accent` controls |
+| `--accent-soft` | `rgba(230, 78, 50, 0.10)` | Soft active tint |
+| `--rose` | `#d93f87` | Restrained berry accent |
+| `--ok` | `#0d9668` | Positive confirmation and copied states |
+| `--danger` | `#d9384e` | Errors and destructive actions |
 
-## Typography
+## Typography & Navigation
 
 - **Display (`--font-display`):** `Onest` (`500`, `600`, `700`), tracking `-0.025em` on headings.
-- **Body (`--font-body`):** `Golos Text` (`400`, `500`, `600`), body measure capped around `65ch`.
-- **Mono (`--font-mono`):** `JetBrains Mono` (`400`, `500`, `600`) with `tabular-nums`, reserved strictly for card numbers, transfer comments, and `/u/slug` paths.
-
-## Non-Negotiable Floor
-
-1. Every color and font comes from `:root` tokens.
-2. No gradient text, no rainbow buttons, no `backdrop-blur` glass cards, no zero-offset colored box-shadows.
-3. No floating particle constellations, dot grids, or decorative orbs.
-4. No eyebrow pills above headings, no middle-dot metadata strings, no arrows glued onto link text, no decorative `01 / 02 / 03` section numbers.
-5. No identical 4-card icon grids and no nested cards inside cards.
-6. `overflow-x: clip` on `html` and `body`.
-7. Instant `:focus-visible` outline (`2px solid var(--accent)`, offset `2px`) and `prefers-reduced-motion: reduce` support.
+- **Body (`--font-body`):** `Golos Text` (`400`, `500`, `600`), body measure around `65ch`.
+- **Mono (`--font-mono`):** `JetBrains Mono` (`400`, `500`, `600`) with `tabular-nums`, reserved for card numbers, comments, and `/u/slug` paths.
+- **Navigation (`FloatingOrbNav`):** Replaces the full-width top header with a fixed top-left circular logo orb whose navigation buttons fan out horizontally.
