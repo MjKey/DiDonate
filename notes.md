@@ -107,3 +107,12 @@
   - Исправления по итогам CI: `use tauri::Manager` в `apps/desktop/src-tauri/src/main.rs` (ошибка компиляции `E0599`), форматирование маршрута `DELETE /api/v1/me`, clippy-замечания в `relay_client.rs` и `local_db.rs`.
   - **Проверка:** код в `7337d65`; CI run `49990742565` завершён успешно (Detect, Rust fmt/clippy/tests Linux, Next.js lint/build, Windows Desktop tests/clippy + Tauri build/artifacts). Деплой `26df7b5` (run `49989072942`) успешен. В продакшене `https://di.mjkey.ru`: `/api/v1/health` → `200`, `DELETE /api/v1/me` без авторизации → `401`, `/dashboard` и `/u/mjkey` → `200`, публичная страница `/api/v1/public/pages/mjkey` → `200` без полей `min_amount_hint`/`preset_amounts_json`; в `didonate-db-1` применена миграция `4 drop amount hints`, колонки `min_amount_hint` и `preset_amounts_json` удалены из `donation_pages`.
   - В `ROADMAP.md` отмечены выполненными пункты 1.5.3, 1.5.4 и 2.1–2.2 (десктопный Rust-код и артефакты Windows собраны в CI; ручная проверка входа через Twitch и relay с реальной сессией — после установки артефакта).
+
+---
+
+## 2026-12-17 — Исправлена ошибка relay `HTTP error: 400 Bad Request`
+
+- **Симптом:** десктопное приложение не подключалось к relay: `Ошибка подключения к relay: HTTP error: 400 Bad Request`, бесконечные переподключения.
+- **Причина:** в продакшен-конфиге nginx для `location /api/` не пробрасывались заголовки `Upgrade` и `Connection`, поэтому WebSocket-апгрейд до `/api/v1/relay/ws` не доходил до API (Axum отвечал 400 на отсутствие upgrade-заголовков). В репозитории `infra/nginx/di.mjkey.ru.conf` было то же самое.
+- **Исправление:** в `infra/nginx/di.mjkey.ru.conf` и на сервере `mysite` (`/etc/nginx/sites-available/di.mjkey.ru`) в `location /api/` добавлены `proxy_set_header Upgrade $http_upgrade;` и `proxy_set_header Connection $connection_upgrade;`, `proxy_read_timeout` увеличен до `120s`; конфиг проверен `nginx -t`, nginx перезагружен.
+- **Проверка:** с временной desktop-сессией рукопожатие `GET /api/v1/relay/ws` через `https://di.mjkey.ru` вернуло `HTTP/1.1 101 Switching Protocols` и первое кадр-сообщение сервера `{"type":"ready","heartbeat_secs":20,"ttl_secs":60}`; тестовая сессия удалена.
