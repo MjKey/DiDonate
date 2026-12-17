@@ -18,7 +18,7 @@ interface DonatePageClientProps {
 export function DonatePageClient({ data }: DonatePageClientProps) {
   const router = useRouter();
   const { streamer, page, payment_methods: methods } = data;
-  const accent = page.theme_json?.accent || "#E64E32";
+  const accent = page.theme_json?.accent || "#F47153";
 
   const [selectedMethodId, setSelectedMethodId] = useState<string>(methods[0]?.id ?? "");
   const [nickname, setNickname] = useState<string>("");
@@ -215,7 +215,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             <button
               type="button"
               onClick={() => void copyText(activeMethod.card_number, "card")}
-              className="mt-3 w-full rounded-xl py-3.5 text-sm font-bold text-white transition-opacity hover:opacity-95"
+              className="mt-3 w-full rounded-xl py-3.5 text-sm font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
               style={{ backgroundColor: copiedCard ? "var(--ok)" : accent }}
             >
               {copiedCard ? "Номер карты скопирован" : "1. Скопировать номер карты"}
@@ -230,7 +230,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             <button
               type="button"
               onClick={() => void copyText(comment.text, "comment")}
-              className="mt-3 w-full rounded-xl bg-[var(--ok)] py-3.5 text-sm font-bold text-white transition-opacity hover:opacity-95"
+              className="mt-3 w-full rounded-xl bg-[var(--ok)] py-3.5 text-sm font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
             >
               {copiedComment ? "Комментарий скопирован" : "2. Скопировать комментарий"}
             </button>
@@ -259,9 +259,9 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-3 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1.5 pl-1.5 pr-4 shadow-[0_8px_20px_-14px_rgba(22,20,30,0.2)] transition-colors hover:border-[var(--accent)]"
+          className="inline-flex items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1.5 pl-1.5 pr-4 transition-colors hover:border-[var(--accent)]"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-contrast)]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
             <img src="/logo.png" alt="DiDonate" className="h-7 w-7 rounded-full" />
           </span>
           <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
@@ -388,7 +388,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                 <button
                   type="button"
                   onClick={() => void copyText(activeMethod.card_number, "card")}
-                  className="rounded-xl px-4 py-2.5 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                  className="rounded-xl px-4 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
                   style={{ backgroundColor: copiedCard ? "var(--ok)" : accent }}
                 >
                   {copiedCard ? "Карта скопирована" : "Копировать карту"}
@@ -408,7 +408,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                   <button
                     type="button"
                     onClick={() => void copyText(comment.text, "comment")}
-                    className="rounded-xl bg-[var(--ok)] px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                    className="rounded-xl bg-[var(--ok)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
                   >
                     {copiedComment ? "Комментарий скопирован" : "Копировать комментарий"}
                   </button>

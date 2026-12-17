@@ -140,13 +140,13 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Contrast Dark Studio-Ink Callout */}
-        <section className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-[var(--bg-contrast)] p-7 text-[var(--ink-on-dark)] sm:p-10">
+        {/* FAQ & Self-Host Callout */}
+        <section className="surface flex flex-wrap items-center justify-between gap-6 p-7 sm:p-9">
           <div className="max-w-2xl">
-            <h2 className="font-display text-xl font-bold text-[var(--ink-on-dark)] sm:text-2xl">
+            <h2 className="font-display text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
               Прозрачное хранение данных и свой сервер
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-on-dark)] opacity-80">
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
               В разделе F.A.Q. разобрано, какие данные хранятся на сервере, как устроен безопасный
               мониторинг банков на вашем ПК и как развернуть DiDonate на собственном домене.
             </p>
@@ -160,7 +160,7 @@ export default async function HomePage() {
               href="https://github.com/MjKey/DiDonate"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center rounded-xl border border-white/20 px-5 py-3 font-display text-sm font-medium text-[var(--ink-on-dark)] transition-colors hover:border-[var(--accent)]"
+              className="btn-secondary px-5 py-3 text-sm"
             >
               Исходный код
             </a>

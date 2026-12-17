@@ -63,12 +63,12 @@ export default function FaqPage() {
           <FaqAccordion />
         </section>
 
-        <section className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-[var(--bg-contrast)] p-7 text-[var(--ink-on-dark)] sm:p-9">
+        <section className="surface flex flex-wrap items-center justify-between gap-5 p-7 sm:p-9">
           <div className="max-w-xl">
-            <h2 className="font-display text-xl font-bold text-[var(--ink-on-dark)]">
+            <h2 className="font-display text-xl font-bold text-[var(--ink-primary)]">
               Хотите поднять DiDonate на своём домене?
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-on-dark)] opacity-80">
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
               В репозитории есть готовый Docker Compose, конфигурация Nginx и подробная инструкция
               для автономного развёртывания.
             </p>
@@ -82,10 +82,7 @@ export default function FaqPage() {
             >
               Открыть GitHub
             </a>
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center rounded-xl border border-white/20 px-5 py-2.5 font-display text-sm font-medium text-[var(--ink-on-dark)] transition-colors hover:border-[var(--accent)]"
-            >
+            <Link href="/" className="btn-secondary px-5 py-2.5 text-sm">
               На главную
             </Link>
           </div>

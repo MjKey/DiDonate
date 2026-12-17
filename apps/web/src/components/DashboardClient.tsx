@@ -80,7 +80,7 @@ export function DashboardClient() {
   const [description, setDescription] = useState("");
   const [commentPrefix, setCommentPrefix] = useState(DEFAULT_COMMENT_PREFIX);
   const [themePreset, setThemePreset] = useState("peach");
-  const [themeAccent, setThemeAccent] = useState("#E64E32");
+  const [themeAccent, setThemeAccent] = useState("#F47153");
   const [maxNickLen, setMaxNickLen] = useState(32);
   const [maxMsgLen, setMaxMsgLen] = useState(150);
   const [isPublished, setIsPublished] = useState(true);
@@ -94,7 +94,7 @@ export function DashboardClient() {
     setDescription(data.page.description);
     setCommentPrefix(data.page.comment_prefix || DEFAULT_COMMENT_PREFIX);
     setThemePreset(data.page.theme_json?.preset ?? "peach");
-    setThemeAccent(data.page.theme_json?.accent ?? "#E64E32");
+    setThemeAccent(data.page.theme_json?.accent ?? "#F47153");
     setMaxNickLen(data.page.max_nick_len);
     setMaxMsgLen(data.page.max_msg_len);
     setIsPublished(data.page.is_published);

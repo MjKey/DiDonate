@@ -3,27 +3,27 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --bg-canvas: #f7f7fa;
-  --bg-surface: #ffffff;
-  --bg-surface-2: #efedf5;
-  --bg-contrast: #16141e;
-  --border-subtle: #e4e1ed;
-  --border-strong: #cdc7dc;
-  --ink-primary: #16141e;
-  --ink-secondary: #4e4960;
-  --ink-muted: #756f87;
-  --ink-on-dark: #f7f6fb;
-  --accent: #e64e32;
-  --accent-hover: #d13e23;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(230, 78, 50, 0.1);
-  --rose: #d93f87;
-  --rose-soft: rgba(217, 63, 135, 0.1);
-  --ok: #0d9668;
-  --ok-soft: rgba(13, 150, 104, 0.1);
-  --danger: #d9384e;
-  --danger-soft: rgba(217, 56, 78, 0.09);
+  color-scheme: dark;
+  --bg-canvas: #0f0e13;
+  --bg-surface: #181620;
+  --bg-surface-2: #211e2b;
+  --bg-contrast: #242030;
+  --border-subtle: #2e2a3b;
+  --border-strong: #433d54;
+  --ink-primary: #f3eff8;
+  --ink-secondary: #b8b0c6;
+  --ink-muted: #857c96;
+  --ink-on-dark: #f3eff8;
+  --accent: #f47153;
+  --accent-hover: #ff8569;
+  --accent-ink: #161216;
+  --accent-soft: rgba(244, 113, 83, 0.14);
+  --rose: #d95b96;
+  --rose-soft: rgba(217, 91, 150, 0.14);
+  --ok: #4ec496;
+  --ok-soft: rgba(78, 196, 150, 0.13);
+  --danger: #e56b7a;
+  --danger-soft: rgba(229, 107, 122, 0.14);
 }
 
 html,
@@ -93,15 +93,14 @@ pre,
   --px: 64%;
   --py: 18%;
   background-image:
-    radial-gradient(680px circle at var(--px) var(--py), rgba(230, 78, 50, 0.055), transparent 72%),
-    radial-gradient(880px circle at 12% 0%, rgba(217, 63, 135, 0.04), transparent 65%);
+    radial-gradient(660px circle at var(--px) var(--py), rgba(244, 113, 83, 0.06), transparent 70%),
+    radial-gradient(880px circle at 14% 0%, rgba(217, 91, 150, 0.045), transparent 65%);
 }
 
 .surface {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
-  box-shadow: 0 12px 32px -20px rgba(22, 20, 30, 0.14);
 }
 
 .surface-well {
@@ -141,7 +140,7 @@ pre,
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background-color: var(--bg-surface);
+  background-color: var(--bg-surface-2);
   color: var(--ink-primary);
   border: 1px solid var(--border-strong);
   font-family: var(--font-display), system-ui, sans-serif;
@@ -152,7 +151,7 @@ pre,
 
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--accent);
-  background-color: var(--bg-surface-2);
+  background-color: var(--bg-surface);
 }
 
 .btn-secondary:disabled {
@@ -175,7 +174,7 @@ pre,
 .field:focus {
   outline: none;
   border-color: var(--accent);
-  background-color: var(--bg-surface);
+  background-color: var(--bg-canvas);
 }
 
 @keyframes orbRailIn {
