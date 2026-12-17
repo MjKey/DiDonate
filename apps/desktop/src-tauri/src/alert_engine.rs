@@ -1,4 +1,4 @@
-﻿use std::str::FromStr;
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
