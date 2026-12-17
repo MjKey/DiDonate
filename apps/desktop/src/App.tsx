@@ -105,6 +105,80 @@ interface FingerprintCheck {
 
 type Tab = "account" | "core" | "banks" | "obs" | "integrations";
 
+interface ObsStatus {
+  url: string | null;
+  error: string | null;
+}
+
+interface NormalizedDonation {
+  id: string;
+  dedup_key: string;
+  bank_code: string;
+  amount_minor: number;
+  currency: string;
+  donor_name: string | null;
+  message: string | null;
+  received_at_iso: string;
+}
+
+interface QueuedAlert {
+  id: string;
+  donation: NormalizedDonation;
+  created_at: string;
+  attempts: number;
+}
+
+interface AlertQueueState {
+  paused: boolean;
+  current: QueuedAlert | null;
+  pending: QueuedAlert[];
+  duration_ms: number;
+}
+
+interface StoredDonation {
+  id: string;
+  dedup_key: string;
+  bank_code: string;
+  amount_minor: number;
+  currency: string;
+  donor_name: string | null;
+  message: string | null;
+  raw_comment: string;
+  is_anonymous: boolean;
+  is_test: boolean;
+  moderation_status: string;
+  alert_status: string;
+  received_at: string;
+  created_at: string;
+}
+
+function formatMinorAmount(minor: number, currency: string): string {
+  const major = Math.trunc(minor / 100);
+  const minorPart = Math.abs(minor % 100);
+  return minorPart === 0
+    ? `${major} ${currency}`
+    : `${major}.${String(minorPart).padStart(2, "0")} ${currency}`;
+}
+
+function maskObsUrl(url: string): string {
+  return url.replace(/(token=)[^&]+/, "$1••••••••••••");
+}
+
+function alertStatusLabel(status: string): string {
+  switch (status) {
+    case "queued":
+      return "В очереди";
+    case "showing":
+      return "Показывается";
+    case "shown":
+      return "Показан";
+    case "skipped":
+      return "Пропущен";
+    default:
+      return status;
+  }
+}
+
 function maskCard(cardNumber: string): string {
   const digits = cardNumber.replace(/\D/g, "");
   const last4 = digits.slice(-4) || "····";
@@ -139,6 +213,33 @@ export default function App() {
   const [newCardNumber, setNewCardNumber] = useState("");
   const [newRecipient, setNewRecipient] = useState("");
 
+  const [obsStatus, setObsStatus] = useState<ObsStatus | null>(null);
+  const [showObsToken, setShowObsToken] = useState(false);
+  const [obsNotice, setObsNotice] = useState<string | null>(null);
+  const [obsError, setObsError] = useState<string | null>(null);
+  const [queueState, setQueueState] = useState<AlertQueueState | null>(null);
+  const [donations, setDonations] = useState<StoredDonation[]>([]);
+  const [obsBusy, setObsBusy] = useState(false);
+  const [testDonor, setTestDonor] = useState("TestViewer");
+  const [testAmountRub, setTestAmountRub] = useState("500");
+  const [testBank, setTestBank] = useState("tbank");
+  const [testMessage, setTestMessage] = useState("Тестовый донат в OBS!");
+
+  async function refreshObsData() {
+    try {
+      const [status, queue, list] = await Promise.all([
+        invoke<ObsStatus>("obs_status"),
+        invoke<AlertQueueState>("alert_queue_status"),
+        invoke<StoredDonation[]>("donations_list", { limit: 50 }),
+      ]);
+      setObsStatus(status);
+      setQueueState(queue);
+      setDonations(list);
+    } catch (err) {
+      setObsError(String(err));
+    }
+  }
+
   async function refreshAccount() {
     try {
       const next = await invoke<AccountState>("auth_get_status");
@@ -159,6 +260,7 @@ export default function App() {
         if (list.length > 0) {
           setBankCode(list[0].code);
           setNewBank(list[0].code);
+          setTestBank(list[0].code);
         }
       })
       .catch(() => undefined);
@@ -169,6 +271,15 @@ export default function App() {
     }, 3000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (tab !== "obs") return;
+    void refreshObsData();
+    const timer = window.setInterval(() => {
+      void refreshObsData();
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [tab]);
 
   useEffect(() => {
     invoke<FormattedComment>("format_donation_comment", {
@@ -334,6 +445,78 @@ export default function App() {
     return found ? found.name : code;
   }
 
+  async function handleCopyObsUrl() {
+    if (!obsStatus?.url) return;
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      await navigator.clipboard.writeText(obsStatus.url);
+      setObsNotice("URL для OBS Browser Source скопирован в буфер обмена.");
+    } catch (err) {
+      setObsError(`Не удалось скопировать URL: ${String(err)}`);
+    }
+  }
+
+  async function handleQueueAction(
+    action: { type: "skip" | "pause" | "resume" | "clear" } | { type: "retry"; id: string }
+  ) {
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      await invoke("alert_queue_action", { action });
+      await refreshObsData();
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
+    }
+  }
+
+  async function handleSendTestDonation() {
+    const parsedRub = Number(testAmountRub.replace(",", ".").trim());
+    if (!Number.isFinite(parsedRub) || parsedRub <= 0) {
+      setObsError("Укажите корректную сумму больше 0 ₽.");
+      return;
+    }
+    const amountMinor = Math.round(parsedRub * 100);
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      await invoke<StoredDonation>("alert_test_donation", {
+        input: {
+          donor_name: testDonor.trim() || null,
+          amount_minor: amountMinor,
+          currency: "RUB",
+          message: testMessage.trim() || null,
+          bank_code: testBank,
+        },
+      });
+      setObsNotice("Тестовый донат добавлен в очередь алертов и сохранён в историю.");
+      await refreshObsData();
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
+    }
+  }
+
+  async function handleReplayDonation(donationId: string) {
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      await invoke("alert_replay_donation", { donationId });
+      setObsNotice("Донат поставлен в очередь на повторный показ в OBS.");
+      await refreshObsData();
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
+    }
+  }
+
   const mode =
     account?.storage_mode?.card_storage_mode ?? account?.profile?.user.card_storage_mode ?? null;
   const modeLabel =
@@ -366,7 +549,7 @@ export default function App() {
           Мониторинг банков (Ф3)
         </button>
         <button className={`nav-btn ${tab === "obs" ? "active" : ""}`} onClick={() => setTab("obs")}>
-          OBS-виджеты и TTS (Ф2/Ф4)
+          OBS и Алерты
         </button>
         <button
           className={`nav-btn ${tab === "integrations" ? "active" : ""}`}
@@ -771,7 +954,249 @@ export default function App() {
           </>
         )}
 
-        {tab !== "account" && tab !== "core" && (
+        {tab === "obs" && (
+          <>
+            <div className="card">
+              <span className="badge">Фаза 2 · Локальный OBS-сервер и алерты</span>
+              <h2 style={{ margin: "12px 0 6px" }}>OBS Browser Source и очередь алертов</h2>
+              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
+                Встроенный сервер работает локально на 127.0.0.1:39110 с 256-bit токеном из Windows
+                Credential Manager и защитой от DNS Rebinding.
+              </p>
+            </div>
+
+            {obsError && <div className="msg-box error">{obsError}</div>}
+            {obsNotice && <div className="msg-box ok">{obsNotice}</div>}
+
+            <div className="card">
+              <div className="row-between">
+                <div>
+                  <h3 className="section-title">Локальный OBS-сервер</h3>
+                  <div className="muted">
+                    Статус:{" "}
+                    {obsStatus?.url ? (
+                      <span className="status-on">Запущен (127.0.0.1:39110)</span>
+                    ) : (
+                      <span className="status-off">Ошибка запуска</span>
+                    )}
+                  </div>
+                </div>
+                <div className="row-actions">
+                  {obsStatus?.url && (
+                    <>
+                      <button
+                        className="btn secondary small"
+                        onClick={() => setShowObsToken((prev) => !prev)}
+                      >
+                        {showObsToken ? "Скрыть токен" : "Показать токен"}
+                      </button>
+                      <button className="btn small" onClick={() => void handleCopyObsUrl()}>
+                        Скопировать URL
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              {obsStatus?.error && (
+                <div className="msg-box error" style={{ marginTop: 12, marginBottom: 0 }}>
+                  {obsStatus.error}
+                </div>
+              )}
+              {obsStatus?.url && (
+                <>
+                  <div className="mono" style={{ marginTop: 12 }}>
+                    {showObsToken ? obsStatus.url : maskObsUrl(obsStatus.url)}
+                  </div>
+                  <p className="hint">
+                    В OBS Studio добавьте источник «Браузер» (Browser Source), вставьте скопированный
+                    URL, рекомендуемый размер 800×400. Токен не показывайте на стриме.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="card">
+              <div className="row-between">
+                <div>
+                  <h3 className="section-title">Очередь алертов</h3>
+                  <div className="muted">
+                    Состояние:{" "}
+                    {queueState?.paused ? (
+                      <span className="status-off">На паузе</span>
+                    ) : (
+                      <span className="status-on">Активна</span>
+                    )}{" "}
+                    · в очереди: {queueState?.pending.length ?? 0} · длительность показа:{" "}
+                    {((queueState?.duration_ms ?? 8000) / 1000).toFixed(0)} с
+                  </div>
+                </div>
+                <div className="row-actions">
+                  {queueState?.paused ? (
+                    <button
+                      className="btn small"
+                      disabled={obsBusy}
+                      onClick={() => void handleQueueAction({ type: "resume" })}
+                    >
+                      Возобновить
+                    </button>
+                  ) : (
+                    <button
+                      className="btn secondary small"
+                      disabled={obsBusy}
+                      onClick={() => void handleQueueAction({ type: "pause" })}
+                    >
+                      Пауза
+                    </button>
+                  )}
+                  <button
+                    className="btn secondary small"
+                    disabled={obsBusy || !queueState?.current}
+                    onClick={() => void handleQueueAction({ type: "skip" })}
+                  >
+                    Пропустить
+                  </button>
+                  <button
+                    className="btn secondary small"
+                    disabled={obsBusy || !queueState?.current}
+                    onClick={() =>
+                      queueState?.current &&
+                      void handleQueueAction({ type: "retry", id: queueState.current.id })
+                    }
+                  >
+                    Повторить текущий
+                  </button>
+                  <button
+                    className="btn danger small"
+                    disabled={obsBusy || (queueState?.pending.length ?? 0) === 0}
+                    onClick={() => void handleQueueAction({ type: "clear" })}
+                  >
+                    Очистить очередь
+                  </button>
+                </div>
+              </div>
+
+              {queueState?.current ? (
+                <div className="list-item" style={{ marginTop: 12 }}>
+                  <div>
+                    <strong>
+                      Сейчас на экране: {queueState.current.donation.donor_name ?? "Аноним"} —{" "}
+                      {formatMinorAmount(
+                        queueState.current.donation.amount_minor,
+                        queueState.current.donation.currency
+                      )}
+                    </strong>
+                    <div className="muted">
+                      {queueState.current.donation.message || "(без сообщения)"}
+                    </div>
+                  </div>
+                  <span className="pill on">Показывается</span>
+                </div>
+              ) : (
+                <p className="hint">Сейчас активный алерт не воспроизводится.</p>
+              )}
+            </div>
+
+            <div className="card">
+              <h3 className="section-title">Тестовый донат</h3>
+              <div className="grid-2" style={{ marginBottom: 12 }}>
+                <div>
+                  <label>Никнейм донатера</label>
+                  <input
+                    value={testDonor}
+                    onChange={(e) => setTestDonor(e.target.value)}
+                    placeholder="Аноним"
+                  />
+                </div>
+                <div>
+                  <label>Сумма (₽)</label>
+                  <input
+                    value={testAmountRub}
+                    onChange={(e) => setTestAmountRub(e.target.value)}
+                    placeholder="500"
+                  />
+                </div>
+              </div>
+              <div className="grid-2" style={{ marginBottom: 12 }}>
+                <div>
+                  <label>Банк</label>
+                  <select value={testBank} onChange={(e) => setTestBank(e.target.value)}>
+                    {banks.map((b) => (
+                      <option key={b.code} value={b.code}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label>Сообщение</label>
+                  <input
+                    value={testMessage}
+                    onChange={(e) => setTestMessage(e.target.value)}
+                    placeholder="Текст доната"
+                  />
+                </div>
+              </div>
+              <button
+                className="btn"
+                disabled={obsBusy}
+                onClick={() => void handleSendTestDonation()}
+              >
+                Отправить тестовый донат
+              </button>
+            </div>
+
+            <div className="card">
+              <div className="row-between">
+                <h3 className="section-title">История донатов ({donations.length})</h3>
+                <button
+                  className="btn secondary small"
+                  disabled={obsBusy}
+                  onClick={() => void refreshObsData()}
+                >
+                  Обновить
+                </button>
+              </div>
+              {donations.length === 0 ? (
+                <p className="muted" style={{ marginBottom: 0 }}>
+                  История донатов пуста. Отправьте тестовый донат, чтобы проверить запись в
+                  зашифрованную БД и отображение в OBS.
+                </p>
+              ) : (
+                <div className="list">
+                  {donations.map((don) => (
+                    <div className="list-item" key={don.id}>
+                      <div>
+                        <div>
+                          <strong>{don.donor_name ?? "Аноним"}</strong> ·{" "}
+                          <strong>{formatMinorAmount(don.amount_minor, don.currency)}</strong> ·{" "}
+                          <span className="muted">{bankLabel(don.bank_code, null)}</span>
+                        </div>
+                        <div className="muted">
+                          {don.message || "(без сообщения)"} · {formatDate(don.received_at)}
+                        </div>
+                      </div>
+                      <div className="row-actions">
+                        {don.is_test && <span className="pill off">Тест</span>}
+                        <span className={`pill ${don.alert_status === "shown" ? "on" : "off"}`}>
+                          {alertStatusLabel(don.alert_status)}
+                        </span>
+                        <button
+                          className="btn secondary small"
+                          disabled={obsBusy}
+                          onClick={() => void handleReplayDonation(don.id)}
+                        >
+                          Повторить
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab !== "account" && tab !== "core" && tab !== "obs" && (
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Раздел в дорожной карте</h2>
             <p style={{ color: "#94a3b8" }}>

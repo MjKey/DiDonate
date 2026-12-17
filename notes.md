@@ -134,3 +134,17 @@
   - Обновлён `Cargo.toml`: добавлены `rust-embed`, `tower-http` (cors/trace/fs), `tracing`.
   - CI run `50019970746` (commit `b345d08`) — все джобы зелёные (Detect, Rust fmt/clippy/tests Linux, Next.js lint/build, Windows Desktop tests/clippy + Tauri build/artifacts).
   - В `ROADMAP.md` отмечен пункт 2.3 как выполненный.
+
+---
+
+## 2026-12-17 — Завершение Фазы 2.4: движок алертов, история донатов, OBS UI и системный трей
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - `apps/desktop/src-tauri/src/local_db.rs`: добавлена структура `StoredDonation` и методы `insert_donation`, `list_donations`, `get_donation`, `update_donation_alert_status` + unit-тест `donations_roundtrip`.
+  - `apps/desktop/src-tauri/src/alert_engine.rs`: очередь переведена на FIFO (`VecDeque`), добавлено автозавершение показа алертов по таймеру (`DEFAULT_ALERT_DURATION = 8с`) с обновлением статусов в `SQLCipher` (`queued` → `showing` → `shown` / `skipped`), исправлена кодировка fallback-имени (`"Аноним"`), добавлены команды `donations_list` и `alert_replay_donation`, разделено создание и запуск (`start()`) для безопасной инициализации до старта Tauri runtime, добавлены тесты `queue_fifo_auto_advance_and_skip` и `queue_pause_and_resume`.
+  - `apps/desktop/src-tauri/assets/widgets/alert.html`: добавлена обработка события `skip` и длительности `duration_ms` из payload.
+  - `apps/desktop/src-tauri/Cargo.toml` и `main.rs`: подключена фича `tray-icon` и системный трей Windows («Открыть DiDonate», «Пауза алертов» / «Возобновить алерты», «Выход», сворачивание в трей при закрытии окна).
+  - `apps/desktop/src/App.tsx`: реализована вкладка «OBS и Алерты» (статус OBS-сервера, маскировка/копирование URL с токеном, управление очередью алертов, форма «Тестовый донат», лента истории донатов с повтором).
+  - В `ROADMAP.md` отмечен пункт 2.4 как выполненный (Фаза 2 завершена полностью).
+

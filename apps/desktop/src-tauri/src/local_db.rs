@@ -142,6 +142,43 @@ pub struct CachedProfile {
     pub synced_at: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredDonation {
+    pub id: String,
+    pub dedup_key: String,
+    pub bank_code: String,
+    pub amount_minor: i64,
+    pub currency: String,
+    pub donor_name: Option<String>,
+    pub message: Option<String>,
+    pub raw_comment: String,
+    pub is_anonymous: bool,
+    pub is_test: bool,
+    pub moderation_status: String,
+    pub alert_status: String,
+    pub received_at: String,
+    pub created_at: String,
+}
+
+fn row_to_donation(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredDonation> {
+    Ok(StoredDonation {
+        id: row.get(0)?,
+        dedup_key: row.get(1)?,
+        bank_code: row.get(2)?,
+        amount_minor: row.get(3)?,
+        currency: row.get(4)?,
+        donor_name: row.get(5)?,
+        message: row.get(6)?,
+        raw_comment: row.get(7)?,
+        is_anonymous: row.get::<_, i64>(8)? != 0,
+        is_test: row.get::<_, i64>(9)? != 0,
+        moderation_status: row.get(10)?,
+        alert_status: row.get(11)?,
+        received_at: row.get(12)?,
+        created_at: row.get(13)?,
+    })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 struct FingerprintCard {
     bank_code: String,
@@ -306,6 +343,83 @@ impl LocalDb {
         }
         Ok(())
     }
+
+    pub fn insert_donation(&self, donation: &StoredDonation) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "INSERT INTO donations (
+                    id, dedup_key, bank_code, amount_minor, currency, donor_name, message,
+                    raw_comment, is_anonymous, is_test, moderation_status, alert_status,
+                    received_at, created_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                params![
+                    donation.id,
+                    donation.dedup_key,
+                    donation.bank_code,
+                    donation.amount_minor,
+                    donation.currency,
+                    donation.donor_name,
+                    donation.message,
+                    donation.raw_comment,
+                    i64::from(donation.is_anonymous),
+                    i64::from(donation.is_test),
+                    donation.moderation_status,
+                    donation.alert_status,
+                    donation.received_at,
+                    donation.created_at,
+                ],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_donations(&self, limit: usize) -> Result<Vec<StoredDonation>, String> {
+        let clamped = limit.clamp(1, 200) as i64;
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, dedup_key, bank_code, amount_minor, currency, donor_name, message,
+                        raw_comment, is_anonymous, is_test, moderation_status, alert_status,
+                        received_at, created_at
+                 FROM donations
+                 ORDER BY created_at DESC, rowid DESC
+                 LIMIT ?1",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map(params![clamped], row_to_donation)
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn get_donation(&self, id: &str) -> Result<Option<StoredDonation>, String> {
+        self.lock()
+            .query_row(
+                "SELECT id, dedup_key, bank_code, amount_minor, currency, donor_name, message,
+                        raw_comment, is_anonymous, is_test, moderation_status, alert_status,
+                        received_at, created_at
+                 FROM donations
+                 WHERE id = ?1",
+                params![id],
+                row_to_donation,
+            )
+            .optional()
+            .map_err(|err| err.to_string())
+    }
+
+    pub fn update_donation_alert_status(&self, id: &str, status: &str) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "UPDATE donations SET alert_status = ?2 WHERE id = ?1",
+                params![id, status],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -363,4 +477,63 @@ mod tests {
         changed.is_enabled = false;
         assert_ne!(fp_a, cards_fingerprint(&[changed]).unwrap());
     }
+
+    #[test]
+    fn donations_roundtrip() {
+        let path = std::env::temp_dir().join(format!("didonate-donations-{}.db", Uuid::new_v4()));
+        let key = "33".repeat(32);
+        let db = LocalDb::open(&path, &key).unwrap();
+
+        let first = StoredDonation {
+            id: "don-1".to_owned(),
+            dedup_key: "dedup-1".to_owned(),
+            bank_code: "tbank".to_owned(),
+            amount_minor: 50_000,
+            currency: "RUB".to_owned(),
+            donor_name: Some("Alice".to_owned()),
+            message: Some("Hello".to_owned()),
+            raw_comment: String::new(),
+            is_anonymous: false,
+            is_test: true,
+            moderation_status: "approved".to_owned(),
+            alert_status: "queued".to_owned(),
+            received_at: "2026-12-17T10:00:00Z".to_owned(),
+            created_at: "2026-12-17T10:00:00Z".to_owned(),
+        };
+        let second = StoredDonation {
+            id: "don-2".to_owned(),
+            dedup_key: "dedup-2".to_owned(),
+            bank_code: "sber".to_owned(),
+            amount_minor: 100_000,
+            currency: "RUB".to_owned(),
+            donor_name: None,
+            message: None,
+            raw_comment: String::new(),
+            is_anonymous: true,
+            is_test: false,
+            moderation_status: "approved".to_owned(),
+            alert_status: "queued".to_owned(),
+            received_at: "2026-12-17T10:05:00Z".to_owned(),
+            created_at: "2026-12-17T10:05:00Z".to_owned(),
+        };
+
+        db.insert_donation(&first).unwrap();
+        db.insert_donation(&second).unwrap();
+
+        let list = db.list_donations(10).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].id, "don-2");
+        assert_eq!(list[1].id, "don-1");
+
+        db.update_donation_alert_status("don-1", "shown").unwrap();
+        let fetched = db.get_donation("don-1").unwrap().unwrap();
+        assert_eq!(fetched.alert_status, "shown");
+        assert!(db.get_donation("missing").unwrap().is_none());
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
+    }
 }
+

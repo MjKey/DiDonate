@@ -25,6 +25,8 @@ use integrations::NormalizedDonation;
 use local_db::{LocalDb, CACHE_PUBLISH_ENABLED, CACHE_STORAGE_MODE};
 use relay_client::RelayRuntime;
 use serde::Serialize;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, State};
 
 use crate::obs_server::ObsRuntime;
@@ -69,7 +71,7 @@ impl AppState {
             ..Default::default()
         }));
         let obs = Arc::new(ObsRuntime::new()?);
-        let alert_queue = Arc::new(AlertQueue::new(obs.sender()));
+        let alert_queue = Arc::new(AlertQueue::new(obs.sender(), Some(db.clone())));
         Ok(Self {
             api,
             db,
@@ -221,12 +223,75 @@ fn open_site(state: State<'_, AppState>, path: String) -> Result<(), String> {
     open::that(url).map_err(|err| err.to_string())
 }
 
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 fn main() {
     let state = AppState::initialize().expect("failed to initialize DiDonate state");
 
     tauri::Builder::default()
         .setup(move |app| {
             app.manage(state.clone());
+
+            state.alert_queue.start();
+
+            let show_item =
+                MenuItem::with_id(app, "show", "Открыть DiDonate", true, None::<&str>)?;
+            let initial_pause_label = if state.alert_queue.is_paused() {
+                "Возобновить алерты"
+            } else {
+                "Пауза алертов"
+            };
+            let pause_item = MenuItem::with_id(
+                app,
+                "toggle_pause",
+                initial_pause_label,
+                true,
+                None::<&str>,
+            )?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_item, &pause_item, &separator, &quit_item])?;
+
+            let pause_item_handle = pause_item.clone();
+            let tray_state = state.clone();
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("DiDonate")
+                .show_menu_on_left_click(false)
+                .on_menu_event(move |app, event| match event.id.as_ref() {
+                    "show" => show_main_window(app),
+                    "toggle_pause" => {
+                        let paused = tray_state.alert_queue.toggle_pause();
+                        let label = if paused {
+                            "Возобновить алерты"
+                        } else {
+                            "Пауза алертов"
+                        };
+                        let _ = pause_item_handle.set_text(label);
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon().cloned() {
+                tray_builder = tray_builder.icon(icon);
+            }
+            tray_builder.build(app)?;
 
             let relay_state = state.clone();
             tauri::async_runtime::spawn(async move {
@@ -246,6 +311,12 @@ fn main() {
                 }
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
@@ -269,7 +340,9 @@ fn main() {
             obs_server::obs_status,
             alert_engine::alert_queue_status,
             alert_engine::alert_queue_action,
-            alert_engine::alert_test_donation
+            alert_engine::alert_test_donation,
+            alert_engine::donations_list,
+            alert_engine::alert_replay_donation
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiDonate desktop application");

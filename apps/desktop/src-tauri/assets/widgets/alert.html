@@ -26,13 +26,19 @@
         socket.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
+            if (data.type === "skip") {
+              clearTimeout(timer);
+              alert.classList.remove("visible");
+              return;
+            }
             if (data.type !== "donation" || !data.payload) return;
             document.getElementById("donor").textContent = data.payload.donor_name || "Аноним";
             document.getElementById("amount").textContent = data.payload.amount_formatted || "";
             document.getElementById("message").textContent = data.payload.message || "";
+            const duration = Number(data.payload.duration_ms) || 8000;
             clearTimeout(timer);
             alert.classList.add("visible");
-            timer = setTimeout(() => alert.classList.remove("visible"), 8000);
+            timer = setTimeout(() => alert.classList.remove("visible"), duration);
           } catch (_) { /* Ignore malformed events. */ }
         };
       }
