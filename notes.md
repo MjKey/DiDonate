@@ -279,6 +279,8 @@
     - В `attach_webview2_cert_handler` убрана лишняя фильтрация `is_url_allowed` по URL подзапроса (чтобы CDN-скрипты и ассеты Т-Банка на `*.cdn-tinkoff.ru` с сертификатом Минцифры не блокировались и не давали белый экран), оставлена строгая криптографическая проверка по `Russian Trusted Root CA`.
     - В `donate-core` расширены белые списки CDN/SSO-доменов (`*.cdn-tinkoff.ru`, `*.t-static.ru`, `*.sber.ru`, `*.sbrf.ru`, `pay.yandex.ru`, `id.yandex.ru`, `*.yandex.ru`).
     - Для `BankCode::Custom` добавлено автоматическое добавление `https://` при вводе домена без схемы и разрешение поддоменов того же корневого домена (`registrable_domain`, например `bank.yandex.ru` -> `passport.yandex.ru`).
+  - **DevTools для окон мониторинга банков (`apps/desktop/src-tauri/Cargo.toml`, `bank_manager.rs`, `main.rs`, `App.tsx`):** добавлена фича Tauri `devtools` (работает в release-сборке), `.devtools(true)` при открытии окна банка, Tauri-команда `bank_toggle_devtools` и кнопка **DevTools** для каждого открытого окна во вкладке «Мониторинг банков».
+
 
 
 

@@ -417,6 +417,7 @@ fn main() {
             bank_manager::bank_open,
             bank_manager::bank_toggle_visibility,
             bank_manager::bank_toggle_blur,
+            bank_manager::bank_toggle_devtools,
             bank_manager::bank_complete_baseline,
             bank_manager::bank_close_and_clear,
             bank_manager::bank_set_filter,

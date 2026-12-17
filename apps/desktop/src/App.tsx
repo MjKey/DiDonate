@@ -1632,6 +1632,19 @@ export default function App() {
                           >
                             {bank.blur_enabled ? "Убрать размытие" : "Размыть баланс"}
                           </button>
+                          <button
+                            className="btn secondary small"
+                            disabled={banksBusy}
+                            onClick={() =>
+                              void runBankAction(() =>
+                                invoke<BanksDashboardState>("bank_toggle_devtools", {
+                                  bankCode: bank.bank_code,
+                                })
+                              )
+                            }
+                          >
+                            DevTools
+                          </button>
                           {bank.state !== "monitoring" && (
                             <button
                               className="btn secondary small"

@@ -487,6 +487,7 @@ pub async fn bank_open(
     let window = WebviewWindowBuilder::new(&app, label.as_str(), WebviewUrl::External(blank_url))
         .title(title)
         .inner_size(1100.0, 760.0)
+        .devtools(true)
         .data_directory(profile_dir)
         .initialization_script(&observer_js)
         .on_navigation(move |nav_url| {
@@ -597,6 +598,29 @@ pub fn bank_toggle_blur(
         .or_insert_with(|| BankSlot::new(state.dev_mode));
     slot.blur_enabled = enabled;
     drop(guard);
+    Ok(state.banks.dashboard_state(Some(&app), &state.db))
+}
+
+#[tauri::command]
+pub fn bank_toggle_devtools(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    bank_code: String,
+) -> Result<BanksDashboardState, String> {
+    let bank = parse_bank_code(&bank_code)?;
+    let label = bank_window_label(bank);
+    let window = app
+        .get_webview_window(&label)
+        .ok_or_else(|| "Окно банка не открыто".to_owned())?;
+
+    if window.is_devtools_open() {
+        window.close_devtools();
+    } else {
+        let _ = window.show();
+        let _ = window.unminimize();
+        window.open_devtools();
+    }
+
     Ok(state.banks.dashboard_state(Some(&app), &state.db))
 }
 
