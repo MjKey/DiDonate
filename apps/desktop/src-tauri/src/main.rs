@@ -142,7 +142,7 @@ fn get_app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         name: "DiDonate",
         version: env!("CARGO_PKG_VERSION"),
-        mode: "Zero-Knowledge Local Client",
+        mode: "Локальный клиент",
         initial_bank_state: BankSessionState::Disconnected,
         api_base_url: state.api.base_url().to_owned(),
     }

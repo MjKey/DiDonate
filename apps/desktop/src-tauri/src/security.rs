@@ -96,8 +96,7 @@ pub fn apply_exclude_from_capture(window: &tauri::WebviewWindow) -> DisplayAffin
             applied: false,
             mode: "wda_failed".to_owned(),
             warning: Some(format!(
-                "SetWindowDisplayAffinity вернул ошибку (код {code}). \
-                 Захват экрана не заблокирован."
+                "Не удалось автоматически скрыть окно от захвата экрана (код {code})."
             )),
         }
     }
@@ -108,7 +107,10 @@ pub fn apply_exclude_from_capture(_window: &tauri::WebviewWindow) -> DisplayAffi
     DisplayAffinityStatus {
         applied: false,
         mode: "unsupported_os".to_owned(),
-        warning: Some("WDA_EXCLUDEFROMCAPTURE доступен только в Windows 10 2004+.".to_owned()),
+        warning: Some(
+            "Защита окон банков от захвата экрана доступна начиная с Windows 10 (2004) и Windows 11."
+                .to_owned(),
+        ),
     }
 }
 

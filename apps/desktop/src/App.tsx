@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import logoImg from "./assets/logo.png";
 
 interface AppInfo {
   name: string;
@@ -13,20 +14,6 @@ interface BankItem {
   name: string;
   short_name: string;
   max_comment_length: number;
-}
-
-interface FormattedComment {
-  text: string;
-  char_count: number;
-  max_chars: number;
-  remaining_for_message: number;
-}
-
-interface ParsedComment {
-  matched_prefix: boolean;
-  donor_name: string | null;
-  message: string | null;
-  is_anonymous: boolean;
 }
 
 interface ApiUser {
@@ -95,15 +82,7 @@ interface AccountState {
   web_url: string;
 }
 
-interface FingerprintCheck {
-  mode: string | null;
-  local_fingerprint: string;
-  remote_fingerprint: string | null;
-  matches: boolean;
-  warning: string | null;
-}
-
-type Tab = "account" | "core" | "banks" | "obs" | "integrations" | "security";
+type Tab = "account" | "banks" | "obs" | "integrations" | "security";
 
 interface NetworkAuditEntry {
   timestamp: string;
@@ -348,7 +327,7 @@ function bankSessionLabel(state: string): string {
     case "awaiting_login":
       return "Ожидание входа";
     case "baseline_sync":
-      return "Синхронизация базы";
+      return "Загрузка истории";
     case "monitoring":
       return "Мониторинг";
     case "session_expired":
@@ -358,6 +337,31 @@ function bankSessionLabel(state: string): string {
     default:
       return state;
   }
+}
+
+function variationConditionLabel(type: string): string {
+  switch (type) {
+    case "default":
+      return "По умолчанию";
+    case "amount_range":
+      return "Диапазон сумм";
+    case "exact_amount":
+      return "Точная сумма";
+    case "first_of_stream":
+      return "Первый донат";
+    case "bank":
+      return "Конкретный банк";
+    default:
+      return type;
+  }
+}
+
+function ruleTypeLabel(type: string): string {
+  return type === "blocked_nick" ? "Никнейм" : "Стоп-слово";
+}
+
+function ruleActionLabel(action: string): string {
+  return action === "block" ? "Отклонить донат" : "Заменить на ***";
 }
 
 function formatMinorAmount(minor: number, currency: string): string {
@@ -399,23 +403,40 @@ function formatDate(value: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ru-RU");
 }
 
+function checkCardDigits(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return "Введите номер карты.";
+  if (/[^\d\s-]/.test(trimmed)) return "Номер карты должен содержать только цифры.";
+  const digits = trimmed.replace(/[\s-]/g, "");
+  if (digits.length < 16 || digits.length > 19) {
+    return "Проверьте номер карты: обычно в нём от 16 до 19 цифр.";
+  }
+  let sum = 0;
+  let doubleDigit = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = Number.parseInt(digits[i], 10);
+    if (doubleDigit) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+    doubleDigit = !doubleDigit;
+  }
+  if (sum % 10 !== 0) {
+    return "Проверьте точность номера карты — возможно, допущена опечатка.";
+  }
+  return null;
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>("account");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [banks, setBanks] = useState<BankItem[]>([]);
-  const [bankCode, setBankCode] = useState("tbank");
-  const [nick, setNick] = useState("SuperViewer");
-  const [msg, setMsg] = useState("Проверка ядра DiDonate!");
-  const [formatted, setFormatted] = useState<FormattedComment | null>(null);
-  const [parsed, setParsed] = useState<ParsedComment | null>(null);
-  const [cardInput, setCardInput] = useState("2202 2012 3456 7895");
-  const [cardStatus, setCardStatus] = useState<string>("");
 
   const [account, setAccount] = useState<AccountState | null>(null);
   const [accountBusy, setAccountBusy] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
-  const [fingerprint, setFingerprint] = useState<FingerprintCheck | null>(null);
   const [newBank, setNewBank] = useState("tbank");
   const [newCustomBank, setNewCustomBank] = useState("");
   const [newCardNumber, setNewCardNumber] = useState("");
@@ -457,8 +478,8 @@ export default function App() {
   const [varAnim, setVarAnim] = useState("bounce");
   const [varDurationSec, setVarDurationSec] = useState("8");
   const [varVolume, setVarVolume] = useState("80");
-  const [varBgColor, setVarBgColor] = useState("rgba(15, 23, 42, 0.94)");
-  const [varAccentColor, setVarAccentColor] = useState("#22d3ee");
+  const [varBgColor, setVarBgColor] = useState("rgba(18, 12, 32, 0.94)");
+  const [varAccentColor, setVarAccentColor] = useState("#ff9a76");
   const [varImageFile, setVarImageFile] = useState("");
   const [varSoundFile, setVarSoundFile] = useState("");
   const [varCustomHtml, setVarCustomHtml] = useState("");
@@ -574,13 +595,14 @@ export default function App() {
   useEffect(() => {
     invoke<AppInfo>("get_app_info")
       .then(setAppInfo)
-      .catch(() => setAppInfo({ name: "DiDonate", version: "0.1.0", mode: "Preview", api_base_url: "" }));
+      .catch(() =>
+        setAppInfo({ name: "DiDonate", version: "0.1.0", mode: "Локальный клиент", api_base_url: "" })
+      );
 
     invoke<BankItem[]>("get_supported_banks")
       .then((list) => {
         setBanks(list);
         if (list.length > 0) {
-          setBankCode(list[0].code);
           setNewBank(list[0].code);
           setTestBank(list[0].code);
         }
@@ -622,31 +644,6 @@ export default function App() {
     void refreshSecurityTab();
   }, [tab]);
 
-  useEffect(() => {
-    invoke<FormattedComment>("format_donation_comment", {
-      nickname: nick || null,
-      message: msg || null,
-      bankCode,
-    })
-      .then((res) => {
-        setFormatted(res);
-        return invoke<ParsedComment>("parse_donation_comment", { rawComment: res.text });
-      })
-      .then(setParsed)
-      .catch(() => undefined);
-  }, [bankCode, nick, msg]);
-
-  async function handleValidateCard() {
-    try {
-      const res = await invoke<{ masked: string; payment_system: string }>("validate_card_number", {
-        raw: cardInput,
-      });
-      setCardStatus(`Валидно (${res.payment_system}): ${res.masked}`);
-    } catch (err) {
-      setCardStatus(`Ошибка: ${String(err)}`);
-    }
-  }
-
   async function runAccountAction(action: () => Promise<AccountState>, successMessage?: string) {
     setAccountBusy(true);
     setAccountError(null);
@@ -671,68 +668,48 @@ export default function App() {
   }
 
   function handleLogout() {
-    if (!window.confirm("Выйти из аккаунта? Карты в режиме «Только в приложении» останутся на этом ПК.")) {
+    if (
+      !window.confirm("Выйти из аккаунта? Локальные карты в режиме приложения останутся на этом ПК.")
+    ) {
       return;
     }
-    setFingerprint(null);
     void runAccountAction(() => invoke<AccountState>("auth_logout"), "Вы вышли из аккаунта.");
   }
 
   function handleSync() {
     void runAccountAction(
       () => invoke<AccountState>("sync_profile_from_server"),
-      "Профиль синхронизирован с сервером."
+      "Профиль синхронизирован с сайтом."
     );
-  }
-
-  async function handleVerifyFingerprint() {
-    setAccountBusy(true);
-    setAccountError(null);
-    setAccountNotice(null);
-    try {
-      const res = await invoke<FingerprintCheck>("verify_cards_fingerprint");
-      setFingerprint(res);
-      if (res.matches) {
-        setAccountNotice("Отпечаток карт совпадает.");
-      } else {
-        setAccountError(res.warning ?? "Отпечаток карт не совпадает.");
-      }
-    } catch (err) {
-      setAccountError(String(err));
-    } finally {
-      setAccountBusy(false);
-      await refreshAccount();
-    }
   }
 
   function handleSwitchToAppOnly() {
     if (
       !window.confirm(
         "Переключить хранение карт в режим «Только в приложении»? " +
-          "Сервер удалит сохранённые карты после подтверждения снимка из приложения. " +
-          "Не закрывайте приложение до завершения операции."
+          "Карты останутся на вашем ПК и будут удалены из базы сайта. " +
+          "Не закрывайте приложение до завершения."
       )
     ) {
       return;
     }
     void runAccountAction(
       () => invoke<AccountState>("switch_to_app_only"),
-      "Карты перенесены в локальное зашифрованное хранилище, на сервере они удалены."
+      "Карты перенесены в приложение и убраны с сервера."
     );
   }
 
   function handleImportToServer() {
     if (
       !window.confirm(
-        "Перенести карты из приложения на сервер? После этого карты будут храниться в базе сервера " +
-          "в режиме «На сервере»."
+        "Перенести карты на сайт? После этого карты будут храниться в личном кабинете на сервере."
       )
     ) {
       return;
     }
     void runAccountAction(
       () => invoke<AccountState>("import_cards_to_server"),
-      "Карты перенесены на сервер, режим изменён на «На сервере»."
+      "Карты перенесены на сайт, режим изменён на «На сервере»."
     );
   }
 
@@ -741,8 +718,9 @@ export default function App() {
   }
 
   async function handleAddLocalCard() {
-    if (!newCardNumber.trim()) {
-      setAccountError("Введите номер карты.");
+    const validationError = checkCardDigits(newCardNumber);
+    if (validationError) {
+      setAccountError(validationError);
       return;
     }
     if (newBank === "custom" && !newCustomBank.trim()) {
@@ -759,7 +737,7 @@ export default function App() {
             recipient_name: newRecipient.trim() || null,
           },
         }),
-      "Карта добавлена в локальное хранилище."
+      "Карта добавлена."
     );
     setNewCardNumber("");
     setNewRecipient("");
@@ -773,7 +751,7 @@ export default function App() {
   }
 
   function handleDeleteCard(card: LocalCard) {
-    if (!window.confirm("Удалить карту из локального хранилища?")) return;
+    if (!window.confirm("Удалить карту?")) return;
     void runAccountAction(
       () => invoke<AccountState>("delete_local_card", { id: card.id }),
       "Карта удалена."
@@ -793,9 +771,9 @@ export default function App() {
     setObsNotice(null);
     try {
       await navigator.clipboard.writeText(url);
-      setObsNotice(`URL (${label}) скопирован в буфер обмена.`);
+      setObsNotice(`Ссылка (${label}) скопирована в буфер обмена.`);
     } catch (err) {
-      setObsError(`Не удалось скопировать URL: ${String(err)}`);
+      setObsError(`Не удалось скопировать ссылку: ${String(err)}`);
     }
   }
 
@@ -812,7 +790,7 @@ export default function App() {
         reader.readAsDataURL(file);
       });
       await invoke("media_import_base64", { filename: file.name, dataBase64: dataUrl });
-      setObsNotice(`Медиафайл ${file.name} добавлен в локальную библиотеку.`);
+      setObsNotice(`Файл ${file.name} добавлен в медиатеку.`);
       await refreshObsData();
     } catch (err) {
       setObsError(String(err));
@@ -899,7 +877,7 @@ export default function App() {
     try {
       const saved = await invoke<TtsSettings>("tts_save_settings", { settings: next });
       setTtsSettings(saved);
-      setObsNotice("Настройки TTS сохранены.");
+      setObsNotice("Настройки озвучки сохранены.");
     } catch (err) {
       setObsError(String(err));
     } finally {
@@ -926,7 +904,7 @@ export default function App() {
   async function handleSendTestDonation() {
     const parsedRub = Number(testAmountRub.replace(",", ".").trim());
     if (!Number.isFinite(parsedRub) || parsedRub <= 0) {
-      setObsError("Укажите корректную сумму больше 0 ₽.");
+      setObsError("Укажите сумму больше 0 ₽.");
       return;
     }
     const amountMinor = Math.round(parsedRub * 100);
@@ -943,7 +921,7 @@ export default function App() {
           bank_code: testBank,
         },
       });
-      setObsNotice("Тестовый донат добавлен в очередь алертов и сохранён в историю.");
+      setObsNotice("Тестовый донат отправлен в OBS.");
       await refreshObsData();
     } catch (err) {
       setObsError(String(err));
@@ -999,7 +977,7 @@ export default function App() {
     };
     void runBankAction(
       () => invoke<BanksDashboardState>("bank_set_filter", { filter: nextFilter }),
-      "Настройки мониторинга банков сохранены."
+      "Настройки отслеживания сохранены."
     );
   }
 
@@ -1017,9 +995,14 @@ export default function App() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand">DiDonate</div>
-        <div className="sub">
-          {appInfo ? `v${appInfo.version} · ${appInfo.mode}` : "Rust Desktop Client"}
+        <div className="brand-row">
+          <img src={logoImg} alt="DiDonate" className="brand-logo" />
+          <div>
+            <div className="brand">DiDonate</div>
+            <div className="sub">
+              {appInfo ? `v${appInfo.version}` : "Клиент для Windows"}
+            </div>
+          </div>
         </div>
 
         <button
@@ -1028,10 +1011,10 @@ export default function App() {
         >
           Аккаунт и карты
         </button>
-        <button className={`nav-btn ${tab === "core" ? "active" : ""}`} onClick={() => setTab("core")}>
-          Ядро и проверка
-        </button>
-        <button className={`nav-btn ${tab === "banks" ? "active" : ""}`} onClick={() => setTab("banks")}>
+        <button
+          className={`nav-btn ${tab === "banks" ? "active" : ""}`}
+          onClick={() => setTab("banks")}
+        >
           Мониторинг банков
         </button>
         <button className={`nav-btn ${tab === "obs" ? "active" : ""}`} onClick={() => setTab("obs")}>
@@ -1047,20 +1030,28 @@ export default function App() {
           className={`nav-btn ${tab === "security" ? "active" : ""}`}
           onClick={() => setTab("security")}
         >
-          Безопасность и Мастер
+          Быстрый старт
         </button>
+
+        <div className="sidebar-footer">
+          <button
+            className="btn secondary small"
+            style={{ width: "100%" }}
+            onClick={() => void invoke("open_site", { path: "/faq" })}
+          >
+            F.A.Q. и помощь ↗
+          </button>
+        </div>
       </aside>
 
       <main className="content">
         {tab === "account" && (
           <>
-            <div className="card">
-              <span className="badge">Фаза 2 · Аккаунт, SQLCipher и relay</span>
-              <h2 style={{ margin: "12px 0 6px" }}>Аккаунт и хранение карт</h2>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-                Вход через Twitch выполняется в системном браузере. Токен сессии и ключ локальной БД
-                хранятся в Windows Credential Manager; карты в режиме «Только в приложении» лежат в
-                зашифрованной SQLCipher базе на этом ПК.
+            <div className="page-head">
+              <h2 className="page-title">Аккаунт и карты</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Войдите через Twitch, чтобы связать приложение с вашей страницей доната и управлять
+                картами.
               </p>
             </div>
 
@@ -1070,19 +1061,19 @@ export default function App() {
             <div className="card">
               <div className="row-between">
                 <div>
-                  <h3 className="section-title">Профиль</h3>
+                  <h3 className="section-title">Профиль Twitch</h3>
                   {account?.authenticated && account.profile ? (
                     <div className="muted">
                       Вы вошли как <strong>{account.profile.user.display_name}</strong> (@
-                      {account.profile.user.twitch_login}) · слаг: {account.profile.user.slug}
+                      {account.profile.user.twitch_login}) · ссылка: /u/
+                      {account.profile.user.slug}
                       <br />
-                      Сессия действует до: {formatDate(account.session_expires_at)} · последняя
-                      синхронизация: {formatDate(account.last_sync_at)}
+                      Последнее обновление: {formatDate(account.last_sync_at)}
                     </div>
                   ) : (
                     <div className="muted">
                       {account?.authenticated
-                        ? "Сессия активна, профиль ещё не синхронизирован."
+                        ? "Сессия активна, профиль ещё не загружен."
                         : "Вы не авторизованы. Нажмите «Войти через Twitch»."}
                     </div>
                   )}
@@ -1099,14 +1090,14 @@ export default function App() {
                         disabled={accountBusy || account?.syncing}
                         onClick={handleSync}
                       >
-                        {account?.syncing || accountBusy ? "Синхронизация…" : "Синхронизировать"}
+                        {account?.syncing || accountBusy ? "Обновление…" : "Синхронизировать"}
                       </button>
                       <button
                         className="btn secondary"
                         disabled={accountBusy}
                         onClick={() => void invoke("open_site", { path: "/dashboard" })}
                       >
-                        Личный кабинет
+                        Кабинет на сайте ↗
                       </button>
                       <button className="btn secondary" disabled={accountBusy} onClick={handleLogout}>
                         Выйти
@@ -1117,7 +1108,7 @@ export default function App() {
               </div>
               {account?.last_sync_error && (
                 <div className="msg-box error" style={{ marginTop: 12, marginBottom: 0 }}>
-                  Ошибка синхронизации: {account.last_sync_error}
+                  Ошибка обновления: {account.last_sync_error}
                 </div>
               )}
               {account?.cards_warning && (
@@ -1127,8 +1118,8 @@ export default function App() {
               )}
               {serverMismatch && (
                 <div className="msg-box warn" style={{ marginTop: 12, marginBottom: 0 }}>
-                  Количество карт на сервере ({serverCardsCount}) отличается от локальной копии (
-                  {account?.cards.length}). Нажмите «Синхронизировать» и проверьте список.
+                  Список карт на сайте обновился. Нажмите «Синхронизировать» и проверьте
+                  реквизиты.
                 </div>
               )}
             </div>
@@ -1138,19 +1129,16 @@ export default function App() {
                 <div className="card">
                   <div className="row-between">
                     <div>
-                      <h3 className="section-title">Режим хранения карт и relay</h3>
+                      <h3 className="section-title">Режим хранения карт</h3>
                       <div className="muted">
-                        Режим: <strong>{modeLabel}</strong> · карт на сервере:{" "}
-                        {account.storage_mode?.payment_methods_count ?? "—"} · приложение:{" "}
-                        <span className={relayConnected ? "status-on" : "status-off"}>
-                          {relayConnected ? "онлайн" : "офлайн"}
-                        </span>
+                        Текущий режим: <strong>{modeLabel}</strong> · карт на сайте:{" "}
+                        {account.storage_mode?.payment_methods_count ?? "—"}
                       </div>
                     </div>
                     <div className="row-actions">
                       {mode === null && (
                         <button
-                          className="btn secondary"
+                          className="btn"
                           disabled={accountBusy}
                           onClick={() => void invoke("open_site", { path: "/onboarding/storage" })}
                         >
@@ -1159,7 +1147,7 @@ export default function App() {
                       )}
                       {mode === "server" && (
                         <button
-                          className="btn"
+                          className="btn secondary"
                           disabled={accountBusy || account?.syncing}
                           onClick={handleSwitchToAppOnly}
                         >
@@ -1172,7 +1160,7 @@ export default function App() {
                           disabled={accountBusy || account.syncing}
                           onClick={handleImportToServer}
                         >
-                          Перенести карты на сервер
+                          Перенести карты на сайт
                         </button>
                       )}
                     </div>
@@ -1180,44 +1168,35 @@ export default function App() {
 
                   {mode === "server" && (
                     <p className="hint">
-                      Для переключения в режим «Только в приложении» приложение должно быть онлайн:
-                      relay подтвердит серверу актуальный снимок карт, после чего сервер удалит свою
-                      копию. Кнопка станет доступна после подтверждения снимка.
+                      Карты сохранены в личном кабинете на сайте и доступны зрителям даже при
+                      выключенном ПК.
                     </p>
                   )}
                   {mode === "app_only" && (
                     <p className="hint">
-                      В этом режиме карты редактируются только здесь. Пока приложение онлайн, оно
-                      передаёт публичной странице актуальный снимок карт по relay; при закрытии
-                      приложения страница станет офлайн в течение минуты.
+                      Карты хранятся только на вашем компьютере и отображаются на странице доната,
+                      пока приложение запущено.
                     </p>
                   )}
 
-                  <div className="relay-grid">
+                  <div className="status-strip">
                     <div>
-                      <span className="muted">Relay:</span>{" "}
-                      <strong>{relayConnected ? "подключён" : "нет соединения"}</strong>
+                      <span className="muted">Связь со страницей:</span>{" "}
+                      <span className={relayConnected ? "status-on" : "status-off"}>
+                        {relayConnected ? "Онлайн" : "Нет соединения"}
+                      </span>
+                      {relayConnected && (
+                        <span className="muted">
+                          {" "}
+                          · показано карт: <strong>{account.relay.published_cards}</strong>
+                        </span>
+                      )}
                     </div>
-                    <div>
-                      <span className="muted">Опубликовано карт:</span>{" "}
-                      <strong>{account.relay.published_cards}</strong>
-                    </div>
-                    <div>
-                      <span className="muted">Последний ack снимка:</span>{" "}
-                      {formatDate(account.relay.last_snapshot_ack_at)}
-                    </div>
-                    <div>
-                      <span className="muted">Последний heartbeat:</span>{" "}
-                      {formatDate(account.relay.last_heartbeat_ack_at)}
-                    </div>
-                    <div>
-                      <span className="muted">Попыток переподключения:</span>{" "}
-                      {account.relay.reconnect_attempts}
-                    </div>
-                    <div>
-                      <span className="muted">Ошибка relay:</span>{" "}
-                      {account.relay.last_error ?? "—"}
-                    </div>
+                    {account.relay.last_error && (
+                      <div className="status-off" style={{ fontSize: 12 }}>
+                        {account.relay.last_error}
+                      </div>
+                    )}
                   </div>
 
                   <label className="checkbox-row" style={{ marginTop: 12 }}>
@@ -1227,40 +1206,14 @@ export default function App() {
                       disabled={accountBusy}
                       onChange={(e) => handlePublishToggle(e.target.checked)}
                     />
-                    Публиковать карты через relay, пока приложение запущено
+                    Показывать карты на странице доната, пока приложение запущено
                   </label>
                 </div>
 
                 <div className="card">
                   <div className="row-between">
-                    <h3 className="section-title">Карты</h3>
-                    <div className="row-actions">
-                      <button
-                        className="btn small secondary"
-                        disabled={accountBusy}
-                        onClick={handleVerifyFingerprint}
-                      >
-                        Проверить отпечаток
-                      </button>
-                    </div>
+                    <h3 className="section-title">Банковские карты</h3>
                   </div>
-
-                  {fingerprint && (
-                    <div
-                      className={`msg-box ${fingerprint.matches ? "ok" : "warn"}`}
-                      style={{ marginTop: 0 }}
-                    >
-                      Отпечаток локальной копии: <code>{fingerprint.local_fingerprint}</code>
-                      {fingerprint.remote_fingerprint && (
-                        <>
-                          <br />
-                          Отпечаток сервера: <code>{fingerprint.remote_fingerprint}</code>
-                        </>
-                      )}
-                      <br />
-                      {fingerprint.matches ? "Совпадает." : fingerprint.warning ?? "Не совпадает."}
-                    </div>
-                  )}
 
                   {account.cards.length === 0 ? (
                     <div className="muted">Карт пока нет.</div>
@@ -1305,8 +1258,8 @@ export default function App() {
 
                   {mode === "server" && (
                     <p className="hint">
-                      Карты хранятся на сервере. Добавляйте и изменяйте их в личном кабинете на сайте —
-                      приложение подтянет изменения при синхронизации.
+                      Добавляйте и редактируйте карты в личном кабинете на сайте — приложение
+                      подтянет обновления автоматически.
                     </p>
                   )}
 
@@ -1344,7 +1297,7 @@ export default function App() {
                         </div>
                       )}
                       <div style={{ marginTop: 12 }}>
-                        <label>Номер карты (проверяется локально по алгоритму Луна)</label>
+                        <label>Номер карты (без срока и CVV)</label>
                         <div className="row">
                           <input
                             value={newCardNumber}
@@ -1368,113 +1321,285 @@ export default function App() {
 
             {!account?.authenticated && (
               <div className="card">
-                <h3 className="section-title">Как это работает</h3>
+                <h3 className="section-title">Как начать работу</h3>
                 <p className="muted" style={{ marginBottom: 0 }}>
-                  1. Войдите через Twitch — откроется браузер, после подтверждения приложение получит
-                  одноразовый код и обменяет его на desktop-сессию.
+                  1. Нажмите «Войти через Twitch» — откроется браузер для быстрого подтверждения.
                   <br />
-                  2. Выберите режим хранения карт на сайте: «На сервере» или «Только в приложении».
+                  2. Выберите на сайте удобный режим хранения карт: на сервере или только в
+                  приложении.
                   <br />
-                  3. Синхронизируйте профиль и карты; приложение установит relay-соединение для
-                  публичной страницы.
+                  3. Подключите нужный банк во вкладке «Мониторинг банков» и добавьте ссылку на
+                  виджет в OBS.
                 </p>
               </div>
             )}
           </>
         )}
 
-        {tab === "core" && (
+        {tab === "banks" && (
           <>
-            <div className="card">
-              <span className="badge">Фаза 0 · Zero-Knowledge Local Core</span>
-              <h2 style={{ margin: "12px 0 6px" }}>Живая проверка Rust-ядра (donate-core)</h2>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-                Данные обрабатываются локально через Tauri IPC без отправки на сервер.
+            <div className="page-head">
+              <h2 className="page-title">Мониторинг банков</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Войдите в свой онлайн-банк в отдельном защищённом окне. Приложение считывает только
+                входящие переводы и скрывает окна от захвата экрана в OBS.
               </p>
             </div>
 
+            {banksError && <div className="msg-box error">{banksError}</div>}
+            {banksNotice && <div className="msg-box ok">{banksNotice}</div>}
+
             <div className="card">
-              <div className="grid-2" style={{ marginBottom: 12 }}>
+              <div className="row-between">
                 <div>
-                  <label>Банк</label>
-                  <select value={bankCode} onChange={(e) => setBankCode(e.target.value)}>
-                    {banks.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.name} (до {b.max_comment_length} симв.)
-                      </option>
-                    ))}
+                  <h3 className="section-title">Распознавание переводов</h3>
+                  <div className="muted">
+                    Статус:{" "}
+                    {banksDash?.filter.monitoring_paused ? (
+                      <span className="status-off">На паузе</span>
+                    ) : (
+                      <span className="status-on">Активен</span>
+                    )}
+                  </div>
+                </div>
+                <div className="row-actions">
+                  <button
+                    className="btn secondary small"
+                    disabled={banksBusy}
+                    onClick={() =>
+                      handleSaveFilter({
+                        monitoring_paused: !(banksDash?.filter.monitoring_paused ?? false),
+                      })
+                    }
+                  >
+                    {banksDash?.filter.monitoring_paused
+                      ? "Возобновить отслеживание"
+                      : "Пауза отслеживания"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid-2" style={{ marginTop: 12 }}>
+                <div>
+                  <label>Режим фильтрации</label>
+                  <select
+                    value={banksDash?.filter.mode ?? "strict"}
+                    onChange={(e) =>
+                      handleSaveFilter({
+                        mode: e.target.value as "strict" | "stream_mode",
+                      })
+                    }
+                  >
+                    <option value="strict">Строгий (только переводы с текстом доната)</option>
+                    <option value="stream_mode">
+                      Стрим-режим (включая переводы без текста в диапазоне сумм)
+                    </option>
                   </select>
                 </div>
-                <div>
-                  <label>Никнейм донатера</label>
-                  <input value={nick} onChange={(e) => setNick(e.target.value)} />
+                <div className="grid-2">
+                  <div>
+                    <label>Мин. сумма (₽)</label>
+                    <input
+                      value={minStreamRub}
+                      onChange={(e) => setMinStreamRub(e.target.value)}
+                      disabled={banksDash?.filter.mode !== "stream_mode"}
+                    />
+                  </div>
+                  <div>
+                    <label>Макс. сумма (₽)</label>
+                    <input
+                      value={maxStreamRub}
+                      onChange={(e) => setMaxStreamRub(e.target.value)}
+                      disabled={banksDash?.filter.mode !== "stream_mode"}
+                    />
+                  </div>
                 </div>
               </div>
-
-              <div style={{ marginBottom: 12 }}>
-                <label>Сообщение</label>
-                <input value={msg} onChange={(e) => setMsg(e.target.value)} />
-              </div>
-
-              {formatted && (
-                <>
-                  <label>
-                    Собранный комментарий ({formatted.char_count}/{formatted.max_chars})
-                  </label>
-                  <div className="mono">{formatted.text}</div>
-                </>
-              )}
-
-              {parsed && (
-                <div style={{ marginTop: 12, fontSize: 13, color: "#cbd5e1" }}>
-                  Распознано парсером: <strong>{parsed.donor_name ?? "Аноним"}</strong> —{" "}
-                  <span>{parsed.message ?? "(без текста)"}</span>
+              {banksDash?.filter.mode === "stream_mode" && (
+                <div style={{ marginTop: 12 }}>
+                  <button
+                    className="btn small"
+                    disabled={banksBusy}
+                    onClick={() => handleSaveFilter()}
+                  >
+                    Применить диапазон
+                  </button>
                 </div>
               )}
             </div>
 
             <div className="card">
-              <label>Проверка номера карты по алгоритму Луна</label>
-              <div style={{ display: "flex", gap: 10 }}>
-                <input value={cardInput} onChange={(e) => setCardInput(e.target.value)} />
-                <button className="btn" onClick={handleValidateCard}>
-                  Проверить
-                </button>
+              <h3 className="section-title">Банки</h3>
+              <div className="list">
+                {(banksDash?.banks ?? []).map((bank) => (
+                  <div className="list-item" key={bank.bank_code} style={{ alignItems: "flex-start" }}>
+                    <div style={{ flex: 1 }}>
+                      <div className="row" style={{ flexWrap: "wrap" }}>
+                        <strong>{bank.name}</strong>
+                        <span
+                          className={`pill ${bank.state === "monitoring" ? "on" : "off"}`}
+                        >
+                          {bankSessionLabel(bank.state)}
+                        </span>
+                        {bank.window_open && (
+                          <span className={`pill ${bank.stream_safe.applied ? "on" : "peach"}`}>
+                            {bank.stream_safe.applied
+                              ? "Скрыто от OBS"
+                              : "Окно открыто"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="muted" style={{ marginTop: 4 }}>
+                        Отслежено операций: {bank.seen_count} · последнее событие:{" "}
+                        {formatDate(bank.last_event_at)}
+                      </div>
+                      {bank.stream_safe.warning && (
+                        <div className="msg-box warn" style={{ marginTop: 8, marginBottom: 0 }}>
+                          {bank.stream_safe.warning}
+                        </div>
+                      )}
+                      {bank.last_error && (
+                        <div className="msg-box error" style={{ marginTop: 8, marginBottom: 0 }}>
+                          {bank.last_error}
+                        </div>
+                      )}
+                      {bank.bank_code === "custom" && (
+                        <div style={{ marginTop: 8 }}>
+                          <input
+                            value={customBankUrl || bank.custom_url || ""}
+                            onChange={(e) => setCustomBankUrl(e.target.value)}
+                            placeholder="https://online.yourbank.ru/"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="row-actions">
+                      <button
+                        className="btn small"
+                        disabled={banksBusy}
+                        onClick={() =>
+                          void runBankAction(
+                            () =>
+                              invoke<BanksDashboardState>("bank_open", {
+                                bankCode: bank.bank_code,
+                                customUrl:
+                                  bank.bank_code === "custom"
+                                    ? (customBankUrl || bank.custom_url || "").trim() || null
+                                    : null,
+                              }),
+                            `Окно ${bank.name} открыто.`
+                          )
+                        }
+                      >
+                        {bank.window_open ? "Показать" : "Открыть"}
+                      </button>
+                      {bank.window_open && (
+                        <>
+                          <button
+                            className="btn secondary small"
+                            disabled={banksBusy}
+                            onClick={() =>
+                              void runBankAction(() =>
+                                invoke<BanksDashboardState>("bank_toggle_visibility", {
+                                  bankCode: bank.bank_code,
+                                })
+                              )
+                            }
+                          >
+                            {bank.window_visible ? "Свернуть в фон" : "Показать окно"}
+                          </button>
+                          <button
+                            className="btn secondary small"
+                            disabled={banksBusy}
+                            onClick={() =>
+                              void runBankAction(() =>
+                                invoke<BanksDashboardState>("bank_toggle_blur", {
+                                  bankCode: bank.bank_code,
+                                  enabled: !bank.blur_enabled,
+                                })
+                              )
+                            }
+                          >
+                            {bank.blur_enabled ? "Убрать размытие" : "Размыть баланс"}
+                          </button>
+                          {bank.state !== "monitoring" && (
+                            <button
+                              className="btn secondary small"
+                              disabled={banksBusy}
+                              onClick={() =>
+                                void runBankAction(
+                                  () =>
+                                    invoke<BanksDashboardState>("bank_complete_baseline", {
+                                      bankCode: bank.bank_code,
+                                    }),
+                                  `Отслеживание ${bank.name} запущено.`
+                                )
+                              }
+                            >
+                              Начать отслеживание
+                            </button>
+                          )}
+                          <button
+                            className="btn danger small"
+                            disabled={banksBusy}
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  `Закрыть ${bank.name} и выйти из банковской сессии на этом ПК?`
+                                )
+                              ) {
+                                return;
+                              }
+                              void runBankAction(
+                                () =>
+                                  invoke<BanksDashboardState>("bank_close_and_clear", {
+                                    bankCode: bank.bank_code,
+                                    clearProfile: true,
+                                  }),
+                                `Сессия ${bank.name} закрыта и очищена.`
+                              );
+                            }}
+                          >
+                            Выйти из банка
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-              {cardStatus && <p style={{ margin: "10px 0 0", fontSize: 13 }}>{cardStatus}</p>}
             </div>
           </>
         )}
 
         {tab === "obs" && (
           <>
-            <div className="card">
-              <span className="badge">Фаза 2/4 · Локальный OBS-сервер, виджеты, TTS и модерация</span>
-              <h2 style={{ margin: "12px 0 6px" }}>OBS-виджеты, озвучка и модерация</h2>
-              <div className="row-actions" style={{ marginTop: 12 }}>
+            <div className="page-head">
+              <h2 className="page-title">OBS и Алерты</h2>
+              <div className="row-actions" style={{ marginTop: 10 }}>
                 <button
                   className={`btn small ${obsSubTab === "queue" ? "" : "secondary"}`}
                   onClick={() => setObsSubTab("queue")}
                 >
-                  Сервер и очередь
+                  Очередь и ссылки
                 </button>
                 <button
                   className={`btn small ${obsSubTab === "variations" ? "" : "secondary"}`}
                   onClick={() => setObsSubTab("variations")}
                 >
-                  Конструктор AlertBox и медиа
+                  Оформление AlertBox
                 </button>
                 <button
                   className={`btn small ${obsSubTab === "goals" ? "" : "secondary"}`}
                   onClick={() => setObsSubTab("goals")}
                 >
-                  Цели и StreamLabels
+                  Цели и текст
                 </button>
                 <button
                   className={`btn small ${obsSubTab === "tts_mod" ? "" : "secondary"}`}
                   onClick={() => setObsSubTab("tts_mod")}
                 >
-                  TTS и Модерация
+                  Озвучка и фильтры
                 </button>
               </div>
             </div>
@@ -1487,13 +1612,13 @@ export default function App() {
                 <div className="card">
                   <div className="row-between">
                     <div>
-                      <h3 className="section-title">Локальный OBS-сервер</h3>
+                      <h3 className="section-title">Ссылки для OBS (Browser Source)</h3>
                       <div className="muted">
                         Статус:{" "}
                         {obsStatus?.url ? (
-                          <span className="status-on">Запущен (127.0.0.1:39110)</span>
+                          <span className="status-on">Готов к работе</span>
                         ) : (
-                          <span className="status-off">Ошибка запуска</span>
+                          <span className="status-off">Не запущен</span>
                         )}
                       </div>
                     </div>
@@ -1503,7 +1628,7 @@ export default function App() {
                           className="btn secondary small"
                           onClick={() => setShowObsToken((prev) => !prev)}
                         >
-                          {showObsToken ? "Скрыть токен" : "Показать токен"}
+                          {showObsToken ? "Скрыть ключ" : "Показать ключ"}
                         </button>
                       )}
                     </div>
@@ -1517,8 +1642,8 @@ export default function App() {
                     <div className="list">
                       {(
                         [
-                          ["AlertBox", obsStatus.alert_url ?? obsStatus.url],
-                          ["Donation Goal", obsStatus.goal_url],
+                          ["AlertBox (алерты)", obsStatus.alert_url ?? obsStatus.url],
+                          ["Полоса цели (Goal)", obsStatus.goal_url],
                           ["Статистика (Stats)", obsStatus.stats_url],
                           ["Бегущая строка (Ticker)", obsStatus.ticker_url],
                         ] as [string, string | null][]
@@ -1545,191 +1670,191 @@ export default function App() {
                   )}
                 </div>
 
-            <div className="card">
-              <div className="row-between">
-                <div>
-                  <h3 className="section-title">Очередь алертов</h3>
-                  <div className="muted">
-                    Состояние:{" "}
-                    {queueState?.paused ? (
-                      <span className="status-off">На паузе</span>
-                    ) : (
-                      <span className="status-on">Активна</span>
-                    )}{" "}
-                    · в очереди: {queueState?.pending.length ?? 0} · длительность показа:{" "}
-                    {((queueState?.duration_ms ?? 8000) / 1000).toFixed(0)} с
-                  </div>
-                </div>
-                <div className="row-actions">
-                  {queueState?.paused ? (
-                    <button
-                      className="btn small"
-                      disabled={obsBusy}
-                      onClick={() => void handleQueueAction({ type: "resume" })}
-                    >
-                      Возобновить
-                    </button>
-                  ) : (
-                    <button
-                      className="btn secondary small"
-                      disabled={obsBusy}
-                      onClick={() => void handleQueueAction({ type: "pause" })}
-                    >
-                      Пауза
-                    </button>
-                  )}
-                  <button
-                    className="btn secondary small"
-                    disabled={obsBusy || !queueState?.current}
-                    onClick={() => void handleQueueAction({ type: "skip" })}
-                  >
-                    Пропустить
-                  </button>
-                  <button
-                    className="btn secondary small"
-                    disabled={obsBusy || !queueState?.current}
-                    onClick={() =>
-                      queueState?.current &&
-                      void handleQueueAction({ type: "retry", id: queueState.current.id })
-                    }
-                  >
-                    Повторить текущий
-                  </button>
-                  <button
-                    className="btn danger small"
-                    disabled={obsBusy || (queueState?.pending.length ?? 0) === 0}
-                    onClick={() => void handleQueueAction({ type: "clear" })}
-                  >
-                    Очистить очередь
-                  </button>
-                </div>
-              </div>
-
-              {queueState?.current ? (
-                <div className="list-item" style={{ marginTop: 12 }}>
-                  <div>
-                    <strong>
-                      Сейчас на экране: {queueState.current.donation.donor_name ?? "Аноним"} —{" "}
-                      {formatMinorAmount(
-                        queueState.current.donation.amount_minor,
-                        queueState.current.donation.currency
-                      )}
-                    </strong>
-                    <div className="muted">
-                      {queueState.current.donation.message || "(без сообщения)"}
-                    </div>
-                  </div>
-                  <span className="pill on">Показывается</span>
-                </div>
-              ) : (
-                <p className="hint">Сейчас активный алерт не воспроизводится.</p>
-              )}
-            </div>
-
-            <div className="card">
-              <h3 className="section-title">Тестовый донат</h3>
-              <div className="grid-2" style={{ marginBottom: 12 }}>
-                <div>
-                  <label>Никнейм донатера</label>
-                  <input
-                    value={testDonor}
-                    onChange={(e) => setTestDonor(e.target.value)}
-                    placeholder="Аноним"
-                  />
-                </div>
-                <div>
-                  <label>Сумма (₽)</label>
-                  <input
-                    value={testAmountRub}
-                    onChange={(e) => setTestAmountRub(e.target.value)}
-                    placeholder="500"
-                  />
-                </div>
-              </div>
-              <div className="grid-2" style={{ marginBottom: 12 }}>
-                <div>
-                  <label>Банк</label>
-                  <select value={testBank} onChange={(e) => setTestBank(e.target.value)}>
-                    {banks.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label>Сообщение</label>
-                  <input
-                    value={testMessage}
-                    onChange={(e) => setTestMessage(e.target.value)}
-                    placeholder="Текст доната"
-                  />
-                </div>
-              </div>
-              <button
-                className="btn"
-                disabled={obsBusy}
-                onClick={() => void handleSendTestDonation()}
-              >
-                Отправить тестовый донат
-              </button>
-            </div>
-
-            <div className="card">
-              <div className="row-between">
-                <h3 className="section-title">История донатов ({donations.length})</h3>
-                <button
-                  className="btn secondary small"
-                  disabled={obsBusy}
-                  onClick={() => void refreshObsData()}
-                >
-                  Обновить
-                </button>
-              </div>
-              {donations.length === 0 ? (
-                <p className="muted" style={{ marginBottom: 0 }}>
-                  История донатов пуста. Отправьте тестовый донат, чтобы проверить запись в
-                  зашифрованную БД и отображение в OBS.
-                </p>
-              ) : (
-                <div className="list">
-                  {donations.map((don) => (
-                    <div className="list-item" key={don.id}>
-                      <div>
-                        <div>
-                          <strong>{don.donor_name ?? "Аноним"}</strong> ·{" "}
-                          <strong>{formatMinorAmount(don.amount_minor, don.currency)}</strong> ·{" "}
-                          <span className="muted">{bankLabel(don.bank_code, null)}</span>
-                        </div>
-                        <div className="muted">
-                          {don.message || "(без сообщения)"} · {formatDate(don.received_at)}
-                        </div>
+                <div className="card">
+                  <div className="row-between">
+                    <div>
+                      <h3 className="section-title">Очередь алертов</h3>
+                      <div className="muted">
+                        Состояние:{" "}
+                        {queueState?.paused ? (
+                          <span className="status-off">На паузе</span>
+                        ) : (
+                          <span className="status-on">Активна</span>
+                        )}{" "}
+                        · в очереди: {queueState?.pending.length ?? 0} · длительность:{" "}
+                        {((queueState?.duration_ms ?? 8000) / 1000).toFixed(0)} с
                       </div>
-                      <div className="row-actions">
-                        {don.is_test && <span className="pill off">Тест</span>}
-                        <span className={`pill ${don.alert_status === "shown" ? "on" : "off"}`}>
-                          {alertStatusLabel(don.alert_status)}
-                        </span>
+                    </div>
+                    <div className="row-actions">
+                      {queueState?.paused ? (
+                        <button
+                          className="btn small"
+                          disabled={obsBusy}
+                          onClick={() => void handleQueueAction({ type: "resume" })}
+                        >
+                          Возобновить
+                        </button>
+                      ) : (
                         <button
                           className="btn secondary small"
                           disabled={obsBusy}
-                          onClick={() => void handleReplayDonation(don.id)}
+                          onClick={() => void handleQueueAction({ type: "pause" })}
                         >
-                          Повторить
+                          Пауза
                         </button>
-                      </div>
+                      )}
+                      <button
+                        className="btn secondary small"
+                        disabled={obsBusy || !queueState?.current}
+                        onClick={() => void handleQueueAction({ type: "skip" })}
+                      >
+                        Пропустить
+                      </button>
+                      <button
+                        className="btn secondary small"
+                        disabled={obsBusy || !queueState?.current}
+                        onClick={() =>
+                          queueState?.current &&
+                          void handleQueueAction({ type: "retry", id: queueState.current.id })
+                        }
+                      >
+                        Повторить
+                      </button>
+                      <button
+                        className="btn danger small"
+                        disabled={obsBusy || (queueState?.pending.length ?? 0) === 0}
+                        onClick={() => void handleQueueAction({ type: "clear" })}
+                      >
+                        Очистить
+                      </button>
                     </div>
-                  ))}
+                  </div>
+
+                  {queueState?.current ? (
+                    <div className="list-item" style={{ marginTop: 12 }}>
+                      <div>
+                        <strong>
+                          Сейчас на экране: {queueState.current.donation.donor_name ?? "Аноним"} —{" "}
+                          {formatMinorAmount(
+                            queueState.current.donation.amount_minor,
+                            queueState.current.donation.currency
+                          )}
+                        </strong>
+                        <div className="muted">
+                          {queueState.current.donation.message || "(без сообщения)"}
+                        </div>
+                      </div>
+                      <span className="pill on">Показывается</span>
+                    </div>
+                  ) : (
+                    <p className="hint">Сейчас активный алерт не воспроизводится.</p>
+                  )}
                 </div>
-              )}
-            </div>
+
+                <div className="card">
+                  <h3 className="section-title">Тестовый донат</h3>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Никнейм донатера</label>
+                      <input
+                        value={testDonor}
+                        onChange={(e) => setTestDonor(e.target.value)}
+                        placeholder="Аноним"
+                      />
+                    </div>
+                    <div>
+                      <label>Сумма (₽)</label>
+                      <input
+                        value={testAmountRub}
+                        onChange={(e) => setTestAmountRub(e.target.value)}
+                        placeholder="500"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Банк</label>
+                      <select value={testBank} onChange={(e) => setTestBank(e.target.value)}>
+                        {banks.map((b) => (
+                          <option key={b.code} value={b.code}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Сообщение</label>
+                      <input
+                        value={testMessage}
+                        onChange={(e) => setTestMessage(e.target.value)}
+                        placeholder="Текст доната"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    className="btn"
+                    disabled={obsBusy}
+                    onClick={() => void handleSendTestDonation()}
+                  >
+                    Отправить тестовый донат
+                  </button>
+                </div>
+
+                <div className="card">
+                  <div className="row-between">
+                    <h3 className="section-title">История донатов ({donations.length})</h3>
+                    <button
+                      className="btn secondary small"
+                      disabled={obsBusy}
+                      onClick={() => void refreshObsData()}
+                    >
+                      Обновить
+                    </button>
+                  </div>
+                  {donations.length === 0 ? (
+                    <p className="muted" style={{ marginBottom: 0 }}>
+                      История донатов пока пуста. Отправьте тестовый донат выше, чтобы проверить
+                      виджет в OBS.
+                    </p>
+                  ) : (
+                    <div className="list">
+                      {donations.map((don) => (
+                        <div className="list-item" key={don.id}>
+                          <div>
+                            <div>
+                              <strong>{don.donor_name ?? "Аноним"}</strong> ·{" "}
+                              <strong>{formatMinorAmount(don.amount_minor, don.currency)}</strong> ·{" "}
+                              <span className="muted">{bankLabel(don.bank_code, null)}</span>
+                            </div>
+                            <div className="muted">
+                              {don.message || "(без сообщения)"} · {formatDate(don.received_at)}
+                            </div>
+                          </div>
+                          <div className="row-actions">
+                            {don.is_test && <span className="pill off">Тест</span>}
+                            <span className={`pill ${don.alert_status === "shown" ? "on" : "off"}`}>
+                              {alertStatusLabel(don.alert_status)}
+                            </span>
+                            <button
+                              className="btn secondary small"
+                              disabled={obsBusy}
+                              onClick={() => void handleReplayDonation(don.id)}
+                            >
+                              Повторить
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </>
             )}
 
             {obsSubTab === "variations" && (
               <>
                 <div className="card">
-                  <h3 className="section-title">Локальная медиа-библиотека (PNG, GIF, WebM, MP4, MP3, WAV, OGG)</h3>
+                  <h3 className="section-title">Картинки и звуки (PNG, GIF, WebM, MP4, MP3, WAV, OGG)</h3>
                   <div className="row" style={{ marginBottom: 12 }}>
                     <input
                       type="file"
@@ -1761,14 +1886,14 @@ export default function App() {
                 </div>
 
                 <div className="card">
-                  <h3 className="section-title">Новая вариация AlertBox + WYSIWYG превью</h3>
+                  <h3 className="section-title">Настройка вида алерта</h3>
                   <div className="grid-2" style={{ marginBottom: 12 }}>
                     <div>
                       <label>Название</label>
                       <input value={varName} onChange={(e) => setVarName(e.target.value)} />
                     </div>
                     <div>
-                      <label>Условие срабатывания</label>
+                      <label>Когда срабатывает</label>
                       <select value={varCondType} onChange={(e) => setVarCondType(e.target.value)}>
                         <option value="default">По умолчанию</option>
                         <option value="amount_range">Диапазон сумм</option>
@@ -1822,10 +1947,10 @@ export default function App() {
                     <div>
                       <label>Анимация</label>
                       <select value={varAnim} onChange={(e) => setVarAnim(e.target.value)}>
-                        <option value="fade">Плавная (Fade)</option>
-                        <option value="bounce">Прыжок (Bounce)</option>
-                        <option value="slide">Выезд (Slide)</option>
-                        <option value="zoom">Масштаб (Zoom)</option>
+                        <option value="fade">Плавная</option>
+                        <option value="bounce">Прыжок</option>
+                        <option value="slide">Выезд</option>
+                        <option value="zoom">Масштаб</option>
                       </select>
                     </div>
                   </div>
@@ -1848,7 +1973,7 @@ export default function App() {
                       <input value={varBgColor} onChange={(e) => setVarBgColor(e.target.value)} />
                     </div>
                     <div>
-                      <label>Акцент суммы</label>
+                      <label>Цвет суммы</label>
                       <input
                         value={varAccentColor}
                         onChange={(e) => setVarAccentColor(e.target.value)}
@@ -1857,7 +1982,7 @@ export default function App() {
                   </div>
                   <div className="grid-2" style={{ marginBottom: 12 }}>
                     <div>
-                      <label>Картинка/Видео из библиотеки</label>
+                      <label>Картинка / видео</label>
                       <select value={varImageFile} onChange={(e) => setVarImageFile(e.target.value)}>
                         <option value="">Без изображения</option>
                         {(widgetsDash?.media ?? []).map((m) => (
@@ -1868,7 +1993,7 @@ export default function App() {
                       </select>
                     </div>
                     <div>
-                      <label>Звук из библиотеки</label>
+                      <label>Звук</label>
                       <select value={varSoundFile} onChange={(e) => setVarSoundFile(e.target.value)}>
                         <option value="">Без звука</option>
                         {(widgetsDash?.media ?? []).map((m) => (
@@ -1879,31 +2004,34 @@ export default function App() {
                       </select>
                     </div>
                   </div>
-                  <div style={{ marginBottom: 12 }}>
+
+                  <details className="advanced-box" style={{ marginBottom: 14 }}>
+                    <summary>Свой HTML-шаблон (для продвинутых)</summary>
                     <label>
-                      Режим Pro: кастомный HTML (плейсхолдеры: {"{{donor}}"}, {"{{amount}}"},{" "}
-                      {"{{currency}}"}, {"{{message}}"}, {"{{bank}}"})
+                      Плейсхолдеры: {"{{donor}}"}, {"{{amount}}"}, {"{{currency}}"}, {"{{message}}"},{" "}
+                      {"{{bank}}"}
                     </label>
                     <input
                       value={varCustomHtml}
                       onChange={(e) => setVarCustomHtml(e.target.value)}
                       placeholder="Оставьте пустым для стандартного макета"
                     />
-                  </div>
+                  </details>
+
                   <div
                     style={{
-                      padding: 18,
+                      padding: 20,
                       borderRadius: 14,
                       background: varBgColor,
                       textAlign: "center",
-                      marginBottom: 12,
-                      border: "1px solid #1f293d",
+                      marginBottom: 14,
+                      border: "1px solid rgba(255, 255, 255, 0.14)",
                     }}
                   >
                     <div style={{ fontWeight: 700, fontSize: 18 }}>
-                      WYSIWYG Превью: {testDonor || "SuperViewer"}
+                      {testDonor || "SuperViewer"}
                     </div>
-                    <div style={{ color: varAccentColor, fontSize: 22, fontWeight: 800 }}>
+                    <div style={{ color: varAccentColor, fontSize: 24, fontWeight: 800, margin: "4px 0" }}>
                       {testAmountRub || "500"} RUB
                     </div>
                     <div className="muted">{testMessage || "Тестовое сообщение"}</div>
@@ -1926,10 +2054,8 @@ export default function App() {
                       <div className="list-item" key={v.id}>
                         <div>
                           <strong>{v.config.name}</strong> ·{" "}
-                          <span className="pill off">{v.condition_type}</span> ·{" "}
-                          <span className="muted">
-                            {v.config.layout}, {v.config.animation}, {v.config.duration_ms / 1000}с
-                          </span>
+                          <span className="pill off">{variationConditionLabel(v.condition_type)}</span> ·{" "}
+                          <span className="muted">{v.config.duration_ms / 1000} с</span>
                         </div>
                         <button
                           className="btn danger small"
@@ -1950,7 +2076,7 @@ export default function App() {
             {obsSubTab === "goals" && (
               <>
                 <div className="card">
-                  <h3 className="section-title">Создать цель сбора (Donation Goal)</h3>
+                  <h3 className="section-title">Создать цель сбора</h3>
                   <div className="grid-2" style={{ marginBottom: 12 }}>
                     <div>
                       <label>Название цели</label>
@@ -1973,17 +2099,17 @@ export default function App() {
                       disabled={obsBusy}
                       onClick={() =>
                         void invoke<string[]>("stream_labels_export_now").then((files) =>
-                          setObsNotice(`Обновлены .txt файлы StreamLabels (${files.length} шт.).`)
+                          setObsNotice(`Обновлены .txt файлы для OBS (${files.length} шт.).`)
                         )
                       }
                     >
-                      Экспортировать StreamLabels (.txt)
+                      Экспортировать .txt для OBS
                     </button>
                   </div>
                 </div>
 
                 <div className="card">
-                  <h3 className="section-title">Цели сбора и статистика стрима</h3>
+                  <h3 className="section-title">Цели и статистика стрима</h3>
                   {widgetsDash?.stats && (
                     <div className="relay-grid" style={{ marginBottom: 12 }}>
                       <div>
@@ -2060,12 +2186,12 @@ export default function App() {
                             setTtsSettings({ ...ttsSettings, enabled: e.target.checked })
                           }
                         />
-                        Включить TTS
+                        Включить озвучку
                       </label>
                     </div>
                     <div className="grid-2" style={{ marginBottom: 12 }}>
                       <div>
-                        <label>Движок озвучки</label>
+                        <label>Голосовой движок</label>
                         <select
                           value={ttsSettings.provider}
                           onChange={(e) =>
@@ -2075,13 +2201,13 @@ export default function App() {
                             })
                           }
                         >
-                          <option value="windows_sapi">Windows OneCore / SAPI (офлайн)</option>
+                          <option value="windows_sapi">Встроенный голос Windows (офлайн)</option>
                           <option value="local_onnx">Локальный ONNX (Silero / Piper CLI)</option>
-                          <option value="byok_http">BYOK Облако (внешний ключ)</option>
+                          <option value="byok_http">Внешний сервис (свой ключ)</option>
                         </select>
                       </div>
                       <div>
-                        <label>Мин. сумма для TTS (₽)</label>
+                        <label>Мин. сумма для озвучки (₽)</label>
                         <input
                           value={Math.round(ttsSettings.min_amount_minor / 100)}
                           onChange={(e) =>
@@ -2131,19 +2257,19 @@ export default function App() {
                         disabled={obsBusy}
                         onClick={() => void handleSaveTts(ttsSettings)}
                       >
-                        Сохранить TTS
+                        Сохранить озвучку
                       </button>
                       <button
                         className="btn secondary small"
                         onClick={() => void invoke("tts_test", { text: testMessage || null })}
                       >
-                        Тест TTS
+                        Проверить голос
                       </button>
                       <button
                         className="btn danger small"
                         onClick={() => void invoke("tts_stop")}
                       >
-                        Стоп TTS
+                        Остановить
                       </button>
                     </div>
                   </div>
@@ -2162,7 +2288,7 @@ export default function App() {
                           }).then(setModState)
                         }
                       />
-                      Режим премодерации
+                      Проверять донаты вручную перед показом
                     </label>
                   </div>
 
@@ -2209,8 +2335,8 @@ export default function App() {
                       <div className="list-item" key={r.id}>
                         <div>
                           <strong>{r.pattern}</strong> ·{" "}
-                          <span className="pill off">{r.rule_type}</span> ·{" "}
-                          <span className="muted">{r.action}</span>
+                          <span className="pill off">{ruleTypeLabel(r.rule_type)}</span> ·{" "}
+                          <span className="muted">{ruleActionLabel(r.action)}</span>
                         </div>
                         <button
                           className="btn danger small"
@@ -2229,7 +2355,7 @@ export default function App() {
                   {(modState?.pending.length ?? 0) > 0 && (
                     <div style={{ marginTop: 16 }}>
                       <h4 className="section-title small">
-                        Очередь премодерации ({modState?.pending.length})
+                        Ожидают одобрения ({modState?.pending.length})
                       </h4>
                       <div className="list">
                         {(modState?.pending ?? []).map((p) => (
@@ -2291,7 +2417,7 @@ export default function App() {
                 </div>
 
                 <div className="card">
-                  <h3 className="section-title">Глобальные горячие клавиши Windows</h3>
+                  <h3 className="section-title">Горячие клавиши Windows</h3>
                   <div className="list">
                     {hotkeys.map((h) => (
                       <div className="list-item" key={h.action}>
@@ -2306,258 +2432,13 @@ export default function App() {
           </>
         )}
 
-        {tab === "banks" && (
-          <>
-            <div className="card">
-              <span className="badge">Фаза 3 · Stream-Safe WebView2 и адаптеры банков</span>
-              <h2 style={{ margin: "12px 0 6px" }}>Изолированный мониторинг банков</h2>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-                Каждый банк открывается в отдельном профиле WebView2 со строгим Allowlist доменов,
-                блокировкой захвата экрана (WDA_EXCLUDEFROMCAPTURE) и CSS-блюром балансов.
-              </p>
-            </div>
-
-            {banksError && <div className="msg-box error">{banksError}</div>}
-            {banksNotice && <div className="msg-box ok">{banksNotice}</div>}
-
-            <div className="card">
-              <div className="row-between">
-                <div>
-                  <h3 className="section-title">Режим распознавания переводов</h3>
-                  <div className="muted">
-                    Статус:{" "}
-                    {banksDash?.filter.monitoring_paused ? (
-                      <span className="status-off">На паузе</span>
-                    ) : (
-                      <span className="status-on">Активен</span>
-                    )}
-                  </div>
-                </div>
-                <div className="row-actions">
-                  <button
-                    className="btn secondary small"
-                    disabled={banksBusy}
-                    onClick={() =>
-                      handleSaveFilter({
-                        monitoring_paused: !(banksDash?.filter.monitoring_paused ?? false),
-                      })
-                    }
-                  >
-                    {banksDash?.filter.monitoring_paused
-                      ? "Возобновить мониторинг"
-                      : "Пауза мониторинга"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid-2" style={{ marginTop: 12 }}>
-                <div>
-                  <label>Режим фильтрации</label>
-                  <select
-                    value={banksDash?.filter.mode ?? "strict"}
-                    onChange={(e) =>
-                      handleSaveFilter({
-                        mode: e.target.value as "strict" | "stream_mode",
-                      })
-                    }
-                  >
-                    <option value="strict">Строгий (только с маркером доната)</option>
-                    <option value="stream_mode">
-                      Стрим-режим (плюс переводы без комментария в диапазоне)
-                    </option>
-                  </select>
-                </div>
-                <div className="grid-2">
-                  <div>
-                    <label>Мин. сумма (₽)</label>
-                    <input
-                      value={minStreamRub}
-                      onChange={(e) => setMinStreamRub(e.target.value)}
-                      disabled={banksDash?.filter.mode !== "stream_mode"}
-                    />
-                  </div>
-                  <div>
-                    <label>Макс. сумма (₽)</label>
-                    <input
-                      value={maxStreamRub}
-                      onChange={(e) => setMaxStreamRub(e.target.value)}
-                      disabled={banksDash?.filter.mode !== "stream_mode"}
-                    />
-                  </div>
-                </div>
-              </div>
-              {banksDash?.filter.mode === "stream_mode" && (
-                <div style={{ marginTop: 12 }}>
-                  <button
-                    className="btn small"
-                    disabled={banksBusy}
-                    onClick={() => handleSaveFilter()}
-                  >
-                    Применить диапазон
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="card">
-              <h3 className="section-title">Банки и изолированные сессии</h3>
-              <div className="list">
-                {(banksDash?.banks ?? []).map((bank) => (
-                  <div className="list-item" key={bank.bank_code} style={{ alignItems: "flex-start" }}>
-                    <div style={{ flex: 1 }}>
-                      <div className="row" style={{ flexWrap: "wrap" }}>
-                        <strong>{bank.name}</strong>
-                        <span className="pill off">v{bank.adapter_version}</span>
-                        <span
-                          className={`pill ${
-                            bank.state === "monitoring"
-                              ? "on"
-                              : bank.state === "session_expired"
-                                ? "off"
-                                : "off"
-                          }`}
-                        >
-                          {bankSessionLabel(bank.state)}
-                        </span>
-                        {bank.window_open && (
-                          <span className={`pill ${bank.stream_safe.applied ? "on" : "off"}`}>
-                            {bank.stream_safe.applied
-                              ? "Stream-Safe: WDA активен"
-                              : `Stream-Safe: ${bank.stream_safe.mode}`}
-                          </span>
-                        )}
-                      </div>
-                      <div className="muted" style={{ marginTop: 4 }}>
-                        Просмотрено операций (baseline + донаты): {bank.seen_count} · последнее
-                        событие: {formatDate(bank.last_event_at)}
-                      </div>
-                      {bank.stream_safe.warning && (
-                        <div className="msg-box warn" style={{ marginTop: 8, marginBottom: 0 }}>
-                          {bank.stream_safe.warning}
-                        </div>
-                      )}
-                      {bank.last_error && (
-                        <div className="msg-box error" style={{ marginTop: 8, marginBottom: 0 }}>
-                          {bank.last_error}
-                        </div>
-                      )}
-                      {bank.bank_code === "custom" && (
-                        <div style={{ marginTop: 8 }}>
-                          <input
-                            value={customBankUrl || bank.custom_url || ""}
-                            onChange={(e) => setCustomBankUrl(e.target.value)}
-                            placeholder="https://online.yourbank.ru/"
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <div className="row-actions">
-                      <button
-                        className="btn small"
-                        disabled={banksBusy}
-                        onClick={() =>
-                          void runBankAction(
-                            () =>
-                              invoke<BanksDashboardState>("bank_open", {
-                                bankCode: bank.bank_code,
-                                customUrl:
-                                  bank.bank_code === "custom"
-                                    ? (customBankUrl || bank.custom_url || "").trim() || null
-                                    : null,
-                              }),
-                            `Окно ${bank.name} открыто в защищённом режиме.`
-                          )
-                        }
-                      >
-                        {bank.window_open ? "Показать" : "Открыть"}
-                      </button>
-                      {bank.window_open && (
-                        <>
-                          <button
-                            className="btn secondary small"
-                            disabled={banksBusy}
-                            onClick={() =>
-                              void runBankAction(() =>
-                                invoke<BanksDashboardState>("bank_toggle_visibility", {
-                                  bankCode: bank.bank_code,
-                                })
-                              )
-                            }
-                          >
-                            {bank.window_visible ? "Скрыть для стрима" : "Показать окно"}
-                          </button>
-                          <button
-                            className="btn secondary small"
-                            disabled={banksBusy}
-                            onClick={() =>
-                              void runBankAction(() =>
-                                invoke<BanksDashboardState>("bank_toggle_blur", {
-                                  bankCode: bank.bank_code,
-                                  enabled: !bank.blur_enabled,
-                                })
-                              )
-                            }
-                          >
-                            {bank.blur_enabled ? "Выкл. блюр" : "Вкл. блюр"}
-                          </button>
-                          {bank.state !== "monitoring" && (
-                            <button
-                              className="btn secondary small"
-                              disabled={banksBusy}
-                              onClick={() =>
-                                void runBankAction(
-                                  () =>
-                                    invoke<BanksDashboardState>("bank_complete_baseline", {
-                                      bankCode: bank.bank_code,
-                                    }),
-                                  `Мониторинг ${bank.name} переведён в активный режим.`
-                                )
-                              }
-                            >
-                              Завершить Baseline
-                            </button>
-                          )}
-                          <button
-                            className="btn danger small"
-                            disabled={banksBusy}
-                            onClick={() => {
-                              if (
-                                !window.confirm(
-                                  `Закрыть ${bank.name} и очистить изолированный профиль WebView2?`
-                                )
-                              ) {
-                                return;
-                              }
-                              void runBankAction(
-                                () =>
-                                  invoke<BanksDashboardState>("bank_close_and_clear", {
-                                    bankCode: bank.bank_code,
-                                    clearProfile: true,
-                                  }),
-                                `Профиль ${bank.name} закрыт и очищен.`
-                              );
-                            }}
-                          >
-                            Очистить профиль
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
         {tab === "integrations" && (
           <>
-            <div className="card">
-              <span className="badge">Фаза 5 · Внешние интеграции и локальный API</span>
-              <h2 style={{ margin: "12px 0 6px" }}>DonationAlerts, Webhooks, Twitch Chat и API</h2>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-                Асинхронная очередь доставки (<code>forward_deliveries</code>) с экспоненциальным
-                backoff (5с → 15с → 60с → 5мин) работает в фоне и не задерживает локальные алерты OBS.
+            <div className="page-head">
+              <h2 className="page-title">DonationAlerts, Webhooks и Twitch Chat</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Отправка пойманных переводов в ваши привычные сервисы уведомлений. Работает в фоне
+                и не задерживает локальные алерты OBS.
               </p>
             </div>
 
@@ -2566,7 +2447,7 @@ export default function App() {
 
             <div className="card">
               <div className="row-between">
-                <h3 className="section-title">DonationAlerts API (custom_alert)</h3>
+                <h3 className="section-title">DonationAlerts</h3>
                 <label className="checkbox-row">
                   <input
                     type="checkbox"
@@ -2576,11 +2457,9 @@ export default function App() {
                   Включить отправку в DA
                 </label>
               </div>
-              <div className="msg-box warn" style={{ marginTop: 10 }}>
-                Интеграция отправляет полноценный визуальный/звуковой алерт в виджеты DA через{" "}
-                <code>POST /api/v1/custom_alert</code> (scope <code>oauth-custom_alert-store</code>),
-                но по ограничениям API DA не создаёт фиктивную финансовую операцию в балансе DA.
-              </div>
+              <p className="hint" style={{ marginTop: 4, marginBottom: 12 }}>
+                Показывает полноценный визуальный и звуковой алерт в виджетах DonationAlerts.
+              </p>
               <div className="grid-2" style={{ marginBottom: 12 }}>
                 <div>
                   <label>Шаблон заголовка</label>
@@ -2588,8 +2467,7 @@ export default function App() {
                 </div>
                 <div>
                   <label>
-                    OAuth Bearer токен (
-                    {intgDash?.donationalerts.has_token ? "сохранён в Credential Manager" : "не задан"})
+                    Токен доступа ({intgDash?.donationalerts.has_token ? "сохранён" : "не задан"})
                   </label>
                   <input
                     type="password"
@@ -2647,7 +2525,7 @@ export default function App() {
 
             <div className="card">
               <div className="row-between">
-                <h3 className="section-title">Outgoing Webhooks (HMAC-SHA256)</h3>
+                <h3 className="section-title">Webhook (Discord, Streamer.bot, SAMMI)</h3>
                 <label className="checkbox-row">
                   <input
                     type="checkbox"
@@ -2659,7 +2537,7 @@ export default function App() {
               </div>
               <div className="grid-2" style={{ marginTop: 10, marginBottom: 12 }}>
                 <div>
-                  <label>URL (Streamer.bot, SAMMI, Discord, n8n)</label>
+                  <label>URL получателя</label>
                   <input
                     value={whUrl}
                     onChange={(e) => setWhUrl(e.target.value)}
@@ -2668,8 +2546,7 @@ export default function App() {
                 </div>
                 <div>
                   <label>
-                    HMAC-секрет X-DiDonate-Signature (
-                    {intgDash?.webhook.has_secret ? "сохранён" : "не задан"})
+                    Секрет подписи ({intgDash?.webhook.has_secret ? "сохранён" : "не задан"})
                   </label>
                   <input
                     type="password"
@@ -2709,7 +2586,7 @@ export default function App() {
                     setIntgBusy(true);
                     setIntgError(null);
                     void invoke("integration_test_forward", { provider: "webhook" })
-                      .then(() => setIntgNotice("Тестовый Webhook доставлен."))
+                      .then(() => setIntgNotice("Тестовый Webhook отправлен."))
                       .catch((err) => setIntgError(String(err)))
                       .finally(() => setIntgBusy(false));
                   }}
@@ -2721,7 +2598,7 @@ export default function App() {
 
             <div className="card">
               <div className="row-between">
-                <h3 className="section-title">Twitch Chat Bot (анонс донатов в чат)</h3>
+                <h3 className="section-title">Анонс донатов в чат Twitch</h3>
                 <label className="checkbox-row">
                   <input
                     type="checkbox"
@@ -2784,7 +2661,7 @@ export default function App() {
                     .then((next) => {
                       setIntgDash(next);
                       setTcToken("");
-                      setIntgNotice("Настройки Twitch Chat сохранены.");
+                      setIntgNotice("Настройки чата Twitch сохранены.");
                     })
                     .catch((err) => setIntgError(String(err)))
                     .finally(() => setIntgBusy(false));
@@ -2795,48 +2672,44 @@ export default function App() {
             </div>
 
             <div className="card">
-              <h3 className="section-title">Локальный Event/REST API и задел v1.1+</h3>
-              <div className="mono" style={{ fontSize: 12, marginBottom: 10 }}>
-                REST: {(obsStatus?.api_base_url ?? "http://127.0.0.1:39110/api/v1") + "/donations"} ·{" "}
-                {"/stats"} · {"/goals"}
-                <br />
-                WebSocket: ws://127.0.0.1:39110/api/v1/events/ws
-                <br />
-                Заголовок: Authorization: Bearer &lt;obs_widget_token&gt;
-              </div>
-              <p className="muted" style={{ marginBottom: 10 }}>
-                В будущих версиях (v1.1+) подготовлены интерфейсы <code>DonationForwarder</code>:{" "}
-                DonatePay, StreamElements и OBS WebSocket v5 (триггеры сцен).
-              </p>
-              <h4 className="section-title small">
-                Очередь доставок ({intgDash?.deliveries.length ?? 0})
-              </h4>
-              <div className="list">
-                {(intgDash?.deliveries ?? []).map((d) => (
-                  <div className="list-item" key={d.id}>
-                    <div>
-                      <strong>{d.integration_id}</strong> · донат <code>{d.donation_id}</code> ·{" "}
-                      попыток: {d.attempts}
-                      {d.last_error && <div className="muted">{d.last_error}</div>}
+              <details className="advanced-box" style={{ marginTop: 0 }}>
+                <summary>
+                  Для разработчиков: локальный API и журнал доставок (
+                  {intgDash?.deliveries.length ?? 0})
+                </summary>
+                <div className="mono" style={{ fontSize: 12, marginBottom: 10 }}>
+                  REST: {(obsStatus?.api_base_url ?? "http://127.0.0.1:39110/api/v1") + "/donations"}{" "}
+                  · /stats · /goals
+                  <br />
+                  WebSocket: ws://127.0.0.1:39110/api/v1/events/ws
+                  <br />
+                  Заголовок: Authorization: Bearer &lt;obs_widget_token&gt;
+                </div>
+                <div className="list">
+                  {(intgDash?.deliveries ?? []).map((d) => (
+                    <div className="list-item" key={d.id}>
+                      <div>
+                        <strong>{d.integration_id}</strong> · донат <code>{d.donation_id}</code>{" "}
+                        · попыток: {d.attempts}
+                        {d.last_error && <div className="muted">{d.last_error}</div>}
+                      </div>
+                      <span className={`pill ${d.status === "delivered" ? "on" : "off"}`}>
+                        {d.status === "delivered" ? "Доставлено" : d.status}
+                      </span>
                     </div>
-                    <span className={`pill ${d.status === "delivered" ? "on" : "off"}`}>
-                      {d.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </details>
             </div>
           </>
         )}
 
         {tab === "security" && (
           <>
-            <div className="card">
-              <span className="badge">Фаза 6 · Мастер запуска и аудит сети</span>
-              <h2 style={{ margin: "12px 0 6px" }}>Мастер первого запуска и монитор сети</h2>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-                Проверьте готовность всех подсистем и контролируйте домены, к которым обращается
-                приложение.
+            <div className="page-head">
+              <h2 className="page-title">Быстрый старт</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Проверьте основные шаги перед запуском трансляции.
               </p>
             </div>
 
@@ -2844,15 +2717,25 @@ export default function App() {
             {secNotice && <div className="msg-box ok">{secNotice}</div>}
 
             <div className="card">
-              <h3 className="section-title">Чек-лист первого запуска</h3>
+              <div className="row-between" style={{ marginBottom: 10 }}>
+                <h3 className="section-title" style={{ margin: 0 }}>
+                  Готовность к стриму
+                </h3>
+                <button
+                  className="btn secondary small"
+                  onClick={() => void invoke("open_site", { path: "/faq" })}
+                >
+                  Открыть F.A.Q. на сайте ↗
+                </button>
+              </div>
               <div className="list">
                 <div className="list-item">
                   <div>
-                    <strong>1. Аккаунт Twitch и режим хранения карт</strong>
+                    <strong>1. Аккаунт Twitch и карты</strong>
                     <div className="muted">
                       {account?.authenticated
-                        ? `Авторизован (${account.profile?.user.twitch_login ?? "OK"})`
-                        : "Не авторизован"}
+                        ? `Подключён (${account.profile?.user.display_name ?? "OK"})`
+                        : "Войдите во вкладке «Аккаунт и карты»"}
                     </div>
                   </div>
                   <div className="row-actions">
@@ -2867,9 +2750,9 @@ export default function App() {
 
                 <div className="list-item">
                   <div>
-                    <strong>2. Локальный OBS-сервер (127.0.0.1:39110)</strong>
+                    <strong>2. Виджеты OBS</strong>
                     <div className="muted">
-                      {obsStatus?.url ? "Запущен с 256-bit токеном" : "Не запущен"}
+                      {obsStatus?.url ? "Локальный сервер работает" : "Не запущен"}
                     </div>
                   </div>
                   <div className="row-actions">
@@ -2883,16 +2766,14 @@ export default function App() {
                         setSecNotice(null);
                         void invoke("alert_test_donation", {
                           input: {
-                            donor_name: "OnboardingTest",
+                            donor_name: "TestViewer",
                             amount_minor: 50000,
                             currency: "RUB",
-                            message: "Проверка OBS из мастера запуска!",
+                            message: "Проверка OBS перед стримом!",
                             bank_code: "tbank",
                           },
                         })
-                          .then(() =>
-                            setSecNotice("Тестовый алерт отправлен в OBS и сохранён в БД.")
-                          )
+                          .then(() => setSecNotice("Тестовый алерт отправлен в OBS."))
                           .catch((err) => setSecError(String(err)));
                       }}
                     >
@@ -2903,9 +2784,9 @@ export default function App() {
 
                 <div className="list-item">
                   <div>
-                    <strong>3. Мониторинг банков и Stream-Safe защита</strong>
+                    <strong>3. Мониторинг банков</strong>
                     <div className="muted">
-                      Активных мониторингов:{" "}
+                      Активных банков:{" "}
                       {(banksDash?.banks ?? []).filter((b) => b.state === "monitoring").length}
                     </div>
                   </div>
@@ -2928,29 +2809,34 @@ export default function App() {
             </div>
 
             <div className="card">
-              <div className="row-between">
-                <h3 className="section-title">Монитор сетевых подключений ({netLog.length})</h3>
-                <button
-                  className="btn secondary small"
-                  onClick={() => void refreshSecurityTab()}
-                >
-                  Обновить
-                </button>
-              </div>
-              <div className="list">
-                {netLog.map((entry, idx) => (
-                  <div className="list-item" key={`${entry.timestamp}-${idx}`}>
-                    <div>
-                      <strong>{entry.host}</strong> ·{" "}
-                      <span className="pill off">{entry.category}</span>
-                      <div className="muted">{formatDate(entry.timestamp)}</div>
+              <details className="advanced-box" style={{ marginTop: 0 }}>
+                <summary>Сетевые подключения приложения ({netLog.length})</summary>
+                <div className="row-between" style={{ marginBottom: 10 }}>
+                  <span className="muted">
+                    Показывает только официальные домены банков, сайт DiDonate и локальный OBS.
+                  </span>
+                  <button
+                    className="btn secondary small"
+                    onClick={() => void refreshSecurityTab()}
+                  >
+                    Обновить
+                  </button>
+                </div>
+                <div className="list">
+                  {netLog.map((entry, idx) => (
+                    <div className="list-item" key={`${entry.timestamp}-${idx}`}>
+                      <div>
+                        <strong>{entry.host}</strong> ·{" "}
+                        <span className="pill off">{entry.category}</span>
+                        <div className="muted">{formatDate(entry.timestamp)}</div>
+                      </div>
+                      <span className={`pill ${entry.allowed ? "on" : "off"}`}>
+                        {entry.allowed ? "Разрешён" : "Заблокирован"}
+                      </span>
                     </div>
-                    <span className={`pill ${entry.allowed ? "on" : "off"}`}>
-                      {entry.allowed ? "Разрешён" : "Заблокирован"}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </details>
             </div>
           </>
         )}

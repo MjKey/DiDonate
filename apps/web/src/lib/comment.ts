@@ -174,7 +174,7 @@ export function validateCardClient(raw: string): {
       normalized: "",
       formatted: "",
       paymentSystem: "unknown",
-      error: "Допустимы только цифры",
+      error: "Введите только цифры номера карты",
     };
   }
   const normalized = trimmed.replace(/[\s-]/g, "");
@@ -184,7 +184,7 @@ export function validateCardClient(raw: string): {
       normalized,
       formatted: formatCardGroupsClient(normalized),
       paymentSystem: detectPaymentSystemClient(normalized),
-      error: `Длина карты ${normalized.length} цифр (нужно 16–19)`,
+      error: `Проверьте номер карты: сейчас ${normalized.length} цифр (обычно 16–19)`,
     };
   }
   if (!luhnCheckClient(normalized)) {
@@ -193,7 +193,7 @@ export function validateCardClient(raw: string): {
       normalized,
       formatted: formatCardGroupsClient(normalized),
       paymentSystem: detectPaymentSystemClient(normalized),
-      error: "Номер карты не прошёл проверку Луна (проверьте опечатку)",
+      error: "Проверьте точность номера карты — возможно, допущена опечатка",
     };
   }
   return {

@@ -18,8 +18,8 @@ export function HeaderAuthButton() {
 
   if (!loaded) {
     return (
-      <span className="rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-1.5 text-slate-400">
-        Проверка...
+      <span className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-white/60">
+        Загрузка...
       </span>
     );
   }
@@ -28,13 +28,13 @@ export function HeaderAuthButton() {
     return (
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-3.5 py-1.5 font-medium text-white transition hover:bg-violet-500"
+        className="btn-brand inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold sm:text-sm"
       >
         {me.user.avatar_url && (
           <img
             src={me.user.avatar_url}
             alt={me.user.display_name}
-            className="h-5 w-5 rounded-full"
+            className="h-5 w-5 rounded-full border border-white/40"
             referrerPolicy="no-referrer"
           />
         )}
@@ -46,7 +46,7 @@ export function HeaderAuthButton() {
   return (
     <a
       href="/api/v1/auth/twitch"
-      className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-1.5 font-medium text-white transition hover:bg-violet-500"
+      className="btn-brand inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold sm:text-sm"
     >
       Войти через Twitch
     </a>

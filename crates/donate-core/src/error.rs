@@ -9,7 +9,7 @@ pub enum CoreError {
     InvalidCardCharacters,
     #[error("card number length {len} is invalid (expected 16..=19 digits)")]
     InvalidCardLength { len: usize },
-    #[error("card number failed Luhn checksum validation")]
+    #[error("please double-check the card number")]
     InvalidCardLuhn,
     #[error("unknown bank code: {0}")]
     UnknownBankCode(String),

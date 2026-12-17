@@ -34,7 +34,18 @@ impl ApiError {
 
 impl From<CoreError> for ApiError {
     fn from(err: CoreError) -> Self {
-        Self::BadRequest("validation_error", err.to_string())
+        let msg = match err {
+            CoreError::EmptyCardNumber => "Введите номер карты",
+            CoreError::InvalidCardCharacters => "Номер карты должен содержать только цифры",
+            CoreError::InvalidCardLength { .. } => {
+                "Проверьте номер карты: обычно в нём от 16 до 19 цифр"
+            }
+            CoreError::InvalidCardLuhn => {
+                "Проверьте точность номера карты — возможно, допущена опечатка"
+            }
+            CoreError::UnknownBankCode(_) => "Выбран неподдерживаемый банк",
+        };
+        Self::BadRequest("validation_error", msg.to_owned())
     }
 }
 

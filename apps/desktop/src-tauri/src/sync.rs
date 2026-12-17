@@ -2,7 +2,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use chrono::Utc;
-use donate_core::{validate_card, BankCode};
+use donate_core::{validate_card, BankCode, CoreError};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use uuid::Uuid;
@@ -180,7 +180,19 @@ fn validate_local_card(
         return Err("Укажите название банка для варианта «Другой банк»".to_owned());
     }
     let recipient_name = clean_optional_text(input.recipient_name.clone(), 64)?;
-    let validated = validate_card(&input.card_number).map_err(|err| err.to_string())?;
+    let validated = validate_card(&input.card_number).map_err(|err| match err {
+        CoreError::EmptyCardNumber => "Введите номер карты".to_owned(),
+        CoreError::InvalidCardCharacters => {
+            "Номер карты должен содержать только цифры".to_owned()
+        }
+        CoreError::InvalidCardLength { .. } => {
+            "Проверьте номер карты: обычно в нём от 16 до 19 цифр".to_owned()
+        }
+        CoreError::InvalidCardLuhn => {
+            "Проверьте точность номера карты — возможно, допущена опечатка".to_owned()
+        }
+        CoreError::UnknownBankCode(_) => "Выбран неподдерживаемый банк".to_owned(),
+    })?;
     Ok((
         bank_code.as_str().to_owned(),
         custom_bank_name,
@@ -255,8 +267,8 @@ async fn sync_profile_work(state: &AppState) -> Result<(), ApiCallError> {
         if let Some(previous) = &existing_fp {
             if previous != &fingerprint {
                 new_warning = Some(
-                    "Карты на сервере изменились с момента последней синхронизации. \
-                     Проверьте список карт и подтвердите, что это вы."
+                    "Список карт изменился с последней синхронизации. \
+                     Пожалуйста, проверьте ваши реквизиты."
                         .to_owned(),
                 );
             }
@@ -360,8 +372,8 @@ pub async fn verify_cards_fingerprint(
             None
         } else {
             Some(
-                "Хэш карт на сервере не совпадает с локальной копией. \
-                 Синхронизируйте профиль и проверьте список карт."
+                "Список карт на сервере отличается от локальной копии. \
+                 Синхронизируйте профиль и проверьте реквизиты."
                     .to_owned(),
             )
         };
