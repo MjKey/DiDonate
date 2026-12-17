@@ -64,7 +64,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/relay/ws", get(relay::relay_ws))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/logout-all", post(auth::logout_all))
-        .route("/api/v1/me", get(cabinet::get_me).delete(auth::delete_account))
+        .route(
+            "/api/v1/me",
+            get(cabinet::get_me).delete(auth::delete_account),
+        )
         .route(
             "/api/v1/me/storage-mode",
             get(storage_mode::get_storage_mode).put(storage_mode::update_storage_mode),
