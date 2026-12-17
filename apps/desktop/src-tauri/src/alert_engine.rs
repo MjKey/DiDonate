@@ -1,4 +1,4 @@
-use std::str::FromStr;
+﻿use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -143,7 +143,7 @@ impl AlertQueue {
         let payload = serde_json::json!({
             "type": "donation",
             "payload": {
-                "donor_name": alert.donation.donor_name.as_deref().unwrap_or("Аноним"),
+                "donor_name": alert.donation.donor_name.as_deref().unwrap_or("РђРЅРѕРЅРёРј"),
                 "amount_formatted": format_amount(alert.donation.amount_minor, &alert.donation.currency),
                 "message": alert.donation.message.as_deref().unwrap_or(""),
             }
