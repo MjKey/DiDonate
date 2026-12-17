@@ -283,13 +283,8 @@ fn main() {
             } else {
                 "Пауза алертов"
             };
-            let pause_item = MenuItem::with_id(
-                app,
-                "toggle_pause",
-                initial_pause_label,
-                true,
-                None::<&str>,
-            )?;
+            let pause_item =
+                MenuItem::with_id(app, "toggle_pause", initial_pause_label, true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &pause_item, &separator, &quit_item])?;

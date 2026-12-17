@@ -113,7 +113,12 @@ impl AlertQueue {
     }
 
     pub fn start(&self) {
-        let Some(receiver) = self.receiver.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        let Some(receiver) = self
+            .receiver
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        else {
             return;
         };
         let inner = self.inner.clone();
@@ -135,7 +140,12 @@ impl AlertQueue {
 
     #[cfg(test)]
     fn start_for_test(&self) {
-        let Some(receiver) = self.receiver.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        let Some(receiver) = self
+            .receiver
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        else {
             return;
         };
         let inner = self.inner.clone();
@@ -270,7 +280,11 @@ impl AlertQueue {
                 guard.paused = !guard.paused;
             }
             AlertQueueAction::Clear => {
-                inner.lock().unwrap_or_else(|e| e.into_inner()).pending.clear();
+                inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .pending
+                    .clear();
             }
             AlertQueueAction::Retry { id } => {
                 let retried = {
@@ -287,11 +301,8 @@ impl AlertQueue {
                 };
                 if let Some(alert) = retried {
                     let variation = Self::pick_variation(&alert, db, false);
-                    let dur = Self::effective_duration(
-                        &variation,
-                        alert_duration,
-                        allow_var_duration,
-                    );
+                    let dur =
+                        Self::effective_duration(&variation, alert_duration, allow_var_duration);
                     Self::broadcast_alert(&alert, &variation, obs_sender, dur);
                     if let Some(tts) = tts {
                         tts.speak_if_eligible(
@@ -555,7 +566,9 @@ pub fn alert_replay_donation(
         .db
         .get_donation(&donation_id)?
         .ok_or_else(|| "Донат не найден".to_owned())?;
-    state.db.update_donation_alert_status(&stored.id, "queued")?;
+    state
+        .db
+        .update_donation_alert_status(&stored.id, "queued")?;
 
     let donation = NormalizedDonation {
         id: stored.id,

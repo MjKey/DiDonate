@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub use adapters::{
-    adapter_meta, is_login_or_expired_url, parse_alfa_json, parse_generic_dom,
-    parse_json_payload, parse_sber_json, parse_tbank_json, BankAdapterMeta, DomCandidate,
+    adapter_meta, is_login_or_expired_url, parse_alfa_json, parse_generic_dom, parse_json_payload,
+    parse_sber_json, parse_tbank_json, BankAdapterMeta, DomCandidate,
 };
 pub use scripts::build_observer_script;
 
@@ -168,7 +168,10 @@ pub fn is_url_allowed(bank: BankCode, url: &str, custom_allowed_host: Option<&st
     }
 
     if bank == BankCode::Custom {
-        if let Some(allowed) = custom_allowed_host.map(normalize_host).filter(|h| !h.is_empty()) {
+        if let Some(allowed) = custom_allowed_host
+            .map(normalize_host)
+            .filter(|h| !h.is_empty())
+        {
             return clean_host == allowed || clean_host.ends_with(&format!(".{allowed}"));
         }
         return false;
@@ -245,14 +248,26 @@ mod tests {
 
     #[test]
     fn url_allowlist_requires_https_and_supports_custom_host() {
-        assert!(is_url_allowed(BankCode::Tbank, "https://www.tbank.ru/mybank/", None));
-        assert!(!is_url_allowed(BankCode::Tbank, "http://www.tbank.ru/mybank/", None));
+        assert!(is_url_allowed(
+            BankCode::Tbank,
+            "https://www.tbank.ru/mybank/",
+            None
+        ));
+        assert!(!is_url_allowed(
+            BankCode::Tbank,
+            "http://www.tbank.ru/mybank/",
+            None
+        ));
         assert!(is_url_allowed(
             BankCode::Custom,
             "https://online.mybank.ru/history",
             Some("mybank.ru")
         ));
-        assert!(!is_url_allowed(BankCode::Custom, "https://evil.ru/history", Some("mybank.ru")));
+        assert!(!is_url_allowed(
+            BankCode::Custom,
+            "https://evil.ru/history",
+            Some("mybank.ru")
+        ));
     }
 
     #[test]
@@ -298,8 +313,14 @@ mod tests {
 
     #[test]
     fn login_url_and_poll_jitter_bounds() {
-        assert!(is_login_or_expired_url(BankCode::Sber, "https://id.sber.ru/CSAFront/index.do"));
-        assert!(!is_login_or_expired_url(BankCode::Tbank, "https://www.tbank.ru/mybank/"));
+        assert!(is_login_or_expired_url(
+            BankCode::Sber,
+            "https://id.sber.ru/CSAFront/index.do"
+        ));
+        assert!(!is_login_or_expired_url(
+            BankCode::Tbank,
+            "https://www.tbank.ru/mybank/"
+        ));
         for seed in [0_u64, 12345, 999_999, u64::MAX] {
             let delay = next_poll_delay_ms(seed);
             assert!((11_000..=34_000).contains(&delay));

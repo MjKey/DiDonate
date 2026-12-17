@@ -113,8 +113,7 @@ pub fn select_variation(
     for rec in records.iter().filter(|r| r.is_enabled) {
         let cond: AlertVariationCondition =
             serde_json::from_str(&rec.condition_value_json).unwrap_or_default();
-        let cfg: AlertVariationConfig =
-            serde_json::from_str(&rec.config_json).unwrap_or_default();
+        let cfg: AlertVariationConfig = serde_json::from_str(&rec.config_json).unwrap_or_default();
 
         let (matched, rank) = match rec.condition_type.as_str() {
             "exact_amount" => (cond.exact_amount_minor == Some(amount_minor), 0),
@@ -559,7 +558,13 @@ mod tests {
     #[test]
     fn variation_priority_matching() {
         let list = vec![
-            var("def", 10, "default", AlertVariationCondition::default(), "Default"),
+            var(
+                "def",
+                10,
+                "default",
+                AlertVariationCondition::default(),
+                "Default",
+            ),
             var(
                 "range",
                 1,
@@ -583,9 +588,18 @@ mod tests {
             ),
         ];
 
-        assert_eq!(select_variation(&list, 66_600, "tbank", false).name, "666 Meme");
-        assert_eq!(select_variation(&list, 70_000, "tbank", false).name, "500-1000");
-        assert_eq!(select_variation(&list, 10_000, "tbank", false).name, "Default");
+        assert_eq!(
+            select_variation(&list, 66_600, "tbank", false).name,
+            "666 Meme"
+        );
+        assert_eq!(
+            select_variation(&list, 70_000, "tbank", false).name,
+            "500-1000"
+        );
+        assert_eq!(
+            select_variation(&list, 10_000, "tbank", false).name,
+            "Default"
+        );
     }
 
     #[test]
@@ -608,6 +622,9 @@ mod tests {
         assert!(validate_media_filename("../secret.png").is_err());
         assert!(validate_media_filename("sub/file.mp3").is_err());
         assert!(validate_media_filename("script.exe").is_err());
-        assert_eq!(validate_media_filename("alert_01.gif").unwrap(), "alert_01.gif");
+        assert_eq!(
+            validate_media_filename("alert_01.gif").unwrap(),
+            "alert_01.gif"
+        );
     }
 }

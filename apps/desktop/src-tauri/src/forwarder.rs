@@ -86,7 +86,10 @@ async fn process_due_deliveries(db: &LocalDb) {
     let integrations = db.list_integrations().unwrap_or_default();
 
     for delivery in due {
-        let Some(intg) = integrations.iter().find(|i| i.id == delivery.integration_id) else {
+        let Some(intg) = integrations
+            .iter()
+            .find(|i| i.id == delivery.integration_id)
+        else {
             let _ = db.mark_delivery_failed(
                 &delivery.id,
                 delivery.attempts + 1,
@@ -171,8 +174,7 @@ async fn dispatch_forward(
             fwd.forward(donation).await
         }
         "twitch_chat" => {
-            let cfg: TwitchChatConfig =
-                serde_json::from_str(&intg.config_json).unwrap_or_default();
+            let cfg: TwitchChatConfig = serde_json::from_str(&intg.config_json).unwrap_or_default();
             let token = secrets::get_secret(secrets::SECRET_TWITCH_CHAT_TOKEN)
                 .ok()
                 .flatten()
@@ -248,7 +250,11 @@ pub fn integration_save_donationalerts(
     config: DonationAlertsConfig,
     access_token: Option<String>,
 ) -> Result<IntegrationsDashboardState, String> {
-    if let Some(tok) = access_token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(tok) = access_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         secrets::set_secret(secrets::SECRET_DA_TOKEN, tok)?;
     }
     let rec = IntegrationRecord {
@@ -296,7 +302,11 @@ pub fn integration_save_twitch_chat(
     config: TwitchChatConfig,
     access_token: Option<String>,
 ) -> Result<IntegrationsDashboardState, String> {
-    if let Some(tok) = access_token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(tok) = access_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         secrets::set_secret(secrets::SECRET_TWITCH_CHAT_TOKEN, tok)?;
     }
     let rec = IntegrationRecord {

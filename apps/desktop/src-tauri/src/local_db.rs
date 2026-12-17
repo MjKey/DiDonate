@@ -862,9 +862,7 @@ impl LocalDb {
         Ok(StatsSummary {
             last_donor: last.as_ref().and_then(|(d, _, _)| d.clone()),
             last_amount_minor: last.as_ref().map(|(_, a, _)| *a),
-            last_currency: last
-                .map(|(_, _, c)| c)
-                .unwrap_or_else(|| "RUB".to_owned()),
+            last_currency: last.map(|(_, _, c)| c).unwrap_or_else(|| "RUB".to_owned()),
             total_amount_minor,
             donations_count,
             top_donors,
@@ -1198,8 +1196,12 @@ mod tests {
         let key = "44".repeat(32);
         let db = LocalDb::open(&path, &key).unwrap();
 
-        assert!(db.mark_transaction_seen("baseline-k", "tbank", true).unwrap());
-        assert!(!db.mark_transaction_seen("baseline-k", "tbank", true).unwrap());
+        assert!(db
+            .mark_transaction_seen("baseline-k", "tbank", true)
+            .unwrap());
+        assert!(!db
+            .mark_transaction_seen("baseline-k", "tbank", true)
+            .unwrap());
 
         let don = StoredDonation {
             id: "bank-don-1".to_owned(),
@@ -1266,14 +1268,20 @@ mod tests {
         db.upsert_integration(&intg).unwrap();
         assert_eq!(db.enqueue_forward_deliveries("d-1").unwrap(), 1);
 
-        let due = db.list_due_forward_deliveries("2026-12-17T12:01:00Z").unwrap();
+        let due = db
+            .list_due_forward_deliveries("2026-12-17T12:01:00Z")
+            .unwrap();
         assert_eq!(due.len(), 1);
-        db.mark_delivery_delivered(&due[0].id, "2026-12-17T12:01:05Z").unwrap();
+        db.mark_delivery_delivered(&due[0].id, "2026-12-17T12:01:05Z")
+            .unwrap();
         assert!(db
             .list_due_forward_deliveries("2026-12-17T12:02:00Z")
             .unwrap()
             .is_empty());
-        assert_eq!(db.list_recent_deliveries(10).unwrap()[0].status, "delivered");
+        assert_eq!(
+            db.list_recent_deliveries(10).unwrap()[0].status,
+            "delivered"
+        );
 
         drop(db);
         let _ = std::fs::remove_file(&path);
@@ -1281,4 +1289,3 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("db-shm"));
     }
 }
-

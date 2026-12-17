@@ -116,7 +116,10 @@ mod tests {
     fn hmac_sha256_matches_rfc4231_case1() {
         let key = "\x0b".repeat(20);
         let sig = compute_hmac_sha256_hex(&key, b"Hi There");
-        assert_eq!(sig, "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7");
+        assert_eq!(
+            sig,
+            "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+        );
     }
 
     #[test]
@@ -140,11 +143,17 @@ mod tests {
     #[tokio::test]
     async fn future_forwarders_return_not_configured() {
         let donation = sample_donation();
-        assert_eq!(DonatePayForwarder.forward(&donation).await, Err(ForwardError::NotConfigured));
+        assert_eq!(
+            DonatePayForwarder.forward(&donation).await,
+            Err(ForwardError::NotConfigured)
+        );
         assert_eq!(
             StreamElementsForwarder.forward(&donation).await,
             Err(ForwardError::NotConfigured)
         );
-        assert_eq!(ObsWebSocketForwarder.forward(&donation).await, Err(ForwardError::NotConfigured));
+        assert_eq!(
+            ObsWebSocketForwarder.forward(&donation).await,
+            Err(ForwardError::NotConfigured)
+        );
     }
 }

@@ -61,7 +61,6 @@ pub struct IngestSummary {
 
 #[derive(Debug, Clone)]
 struct BankSlot {
-    bank: BankCode,
     state: BankSessionState,
     window_visible: bool,
     blur_enabled: bool,
@@ -72,9 +71,8 @@ struct BankSlot {
 }
 
 impl BankSlot {
-    fn new(bank: BankCode) -> Self {
+    fn new() -> Self {
         Self {
-            bank,
             state: BankSessionState::Disconnected,
             window_visible: false,
             blur_enabled: true,
@@ -95,7 +93,7 @@ impl BankManager {
     pub fn new(db: &LocalDb) -> Self {
         let mut slots = HashMap::new();
         for bank in MONITORED_BANKS {
-            slots.insert(bank, BankSlot::new(bank));
+            slots.insert(bank, BankSlot::new());
         }
         let filter = db
             .get_cache::<FilterSettings>(CACHE_BANK_FILTER)
@@ -109,15 +107,16 @@ impl BankManager {
     }
 
     pub fn dashboard_state(&self, app: Option<&AppHandle>, db: &LocalDb) -> BanksDashboardState {
-        let filter = self.filter.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let filter = self
+            .filter
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
         let banks = MONITORED_BANKS
             .iter()
             .map(|bank| {
-                let slot = guard
-                    .get(bank)
-                    .cloned()
-                    .unwrap_or_else(|| BankSlot::new(*bank));
+                let slot = guard.get(bank).cloned().unwrap_or_else(BankSlot::new);
                 let label = bank_window_label(*bank);
                 let window = app.and_then(|handle| handle.get_webview_window(&label));
                 let window_open = window.is_some();
@@ -153,7 +152,9 @@ impl BankManager {
         let sanitized = FilterSettings {
             mode: filter.mode,
             min_amount_minor: filter.min_amount_minor.max(100),
-            max_amount_minor: filter.max_amount_minor.max(filter.min_amount_minor.max(100)),
+            max_amount_minor: filter
+                .max_amount_minor
+                .max(filter.min_amount_minor.max(100)),
             monitoring_paused: filter.monitoring_paused,
         };
         db.set_cache(CACHE_BANK_FILTER, &sanitized)?;
@@ -163,7 +164,7 @@ impl BankManager {
 
     pub fn complete_baseline(&self, bank: BankCode) {
         let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
         slot.state = BankSessionState::Monitoring;
         slot.last_error = None;
         slot.last_event_at = Some(Utc::now().to_rfc3339());
@@ -171,7 +172,7 @@ impl BankManager {
 
     pub fn report_session_expired(&self, bank: BankCode, reason: Option<String>) {
         let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
         slot.state = BankSessionState::SessionExpired;
         slot.last_error = reason.or_else(|| {
             Some(format!(
@@ -206,7 +207,11 @@ impl BankManager {
                 BankSessionState::AwaitingLogin | BankSessionState::BaselineSync
             );
 
-        let filter = self.filter.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let filter = self
+            .filter
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let mut summary = IngestSummary {
             received: txs.len(),
             baseline_marked: 0,
@@ -313,7 +318,7 @@ impl BankManager {
         }
 
         let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
         if run_as_baseline {
             slot.state = BankSessionState::Monitoring;
         }
@@ -385,7 +390,7 @@ pub async fn bank_open(
         let _ = existing.set_focus();
         let affinity = security::apply_exclude_from_capture(&existing);
         let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
         slot.window_visible = true;
         slot.stream_safe = affinity;
         return Ok(state.banks.dashboard_state(Some(&app), &state.db));
@@ -465,7 +470,7 @@ pub async fn bank_open(
     let affinity = security::apply_exclude_from_capture(&window);
     {
         let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
         slot.state = BankSessionState::AwaitingLogin;
         slot.window_visible = true;
         slot.stream_safe = affinity;
@@ -521,13 +526,13 @@ pub fn bank_toggle_blur(
     let label = bank_window_label(bank);
     if let Some(window) = app.get_webview_window(&label) {
         let flag = if enabled { "true" } else { "false" };
-        let _ = window.eval(&format!(
+        let _ = window.eval(format!(
             "if (window.__didonateSetBlur) window.__didonateSetBlur({flag});"
         ));
     }
 
     let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-    let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+    let slot = guard.entry(bank).or_insert_with(BankSlot::new);
     slot.blur_enabled = enabled;
     drop(guard);
     Ok(state.banks.dashboard_state(Some(&app), &state.db))
@@ -564,7 +569,7 @@ pub fn bank_close_and_clear(
     }
 
     let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-    let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(bank));
+    let slot = guard.entry(bank).or_insert_with(BankSlot::new);
     slot.state = BankSessionState::Disconnected;
     slot.window_visible = false;
     slot.last_error = None;
@@ -730,15 +735,7 @@ mod tests {
         assert_eq!(queue.status().pending.len(), 1);
 
         let second_pass = manager
-            .ingest_transactions_inner(
-                &db,
-                &queue,
-                None,
-                BankCode::Tbank,
-                &[new_tx],
-                false,
-                None,
-            )
+            .ingest_transactions_inner(&db, &queue, None, BankCode::Tbank, &[new_tx], false, None)
             .unwrap();
         assert_eq!(second_pass.alerts_queued, 0);
         assert_eq!(second_pass.duplicates_skipped, 1);

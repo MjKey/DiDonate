@@ -107,7 +107,10 @@ impl TtsRuntime {
     }
 
     pub fn settings(&self) -> TtsSettings {
-        self.settings.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn save_settings(&self, db: &LocalDb, next: TtsSettings) -> Result<TtsSettings, String> {
@@ -128,12 +131,7 @@ impl TtsRuntime {
         Ok(sanitized)
     }
 
-    pub fn speak_if_eligible(
-        &self,
-        amount_minor: i64,
-        donor: Option<&str>,
-        message: Option<&str>,
-    ) {
+    pub fn speak_if_eligible(&self, amount_minor: i64, donor: Option<&str>, message: Option<&str>) {
         let settings = self.settings();
         if !settings.enabled || amount_minor < settings.min_amount_minor {
             return;

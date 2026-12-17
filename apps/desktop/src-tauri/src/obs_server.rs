@@ -409,7 +409,8 @@ mod tests {
             .unwrap()
             .status();
         assert!(
-            traversal_status == StatusCode::BAD_REQUEST || traversal_status == StatusCode::NOT_FOUND
+            traversal_status == StatusCode::BAD_REQUEST
+                || traversal_status == StatusCode::NOT_FOUND
         );
         let url = format!("{base}/widgets/alert?token=secret");
         assert_eq!(

@@ -25,7 +25,11 @@ pub fn adapter_meta(bank: BankCode) -> BankAdapterMeta {
             bank_code: bank,
             adapter_version: "1.0.0",
             start_url: "https://www.tbank.ru/mybank/",
-            history_url_hints: &["/api/common/v1/operations", "/api/v1/operations", "operations"],
+            history_url_hints: &[
+                "/api/common/v1/operations",
+                "/api/v1/operations",
+                "operations",
+            ],
             login_url_hints: &["id.tbank.ru", "id.tinkoff.ru", "/auth", "/login"],
         },
         BankCode::Sber => BankAdapterMeta {
@@ -149,10 +153,8 @@ pub fn parse_tbank_json(raw_json: &str) -> Vec<RawBankTransaction> {
             .or_else(|| item.get("occurredAt").and_then(Value::as_i64))
             .unwrap_or(0);
 
-        let raw_comment = first_non_empty_str(
-            item,
-            &["message", "comment", "purpose", "description"],
-        );
+        let raw_comment =
+            first_non_empty_str(item, &["message", "comment", "purpose", "description"]);
         let sender_hint = first_non_empty_opt(item, &["senderDetails", "description"]);
         let external_tx_id = first_non_empty_opt(item, &["id", "operationId"]);
 
@@ -203,10 +205,8 @@ pub fn parse_sber_json(raw_json: &str) -> Vec<RawBankTransaction> {
             .or_else(|| item.get("occurredAt").and_then(Value::as_i64))
             .unwrap_or(0);
 
-        let raw_comment = first_non_empty_str(
-            item,
-            &["comment", "message", "purpose", "description"],
-        );
+        let raw_comment =
+            first_non_empty_str(item, &["comment", "message", "purpose", "description"]);
         let sender_hint = first_non_empty_opt(item, &["senderName", "senderDetails"]);
         let external_tx_id = first_non_empty_opt(item, &["id", "operationId"]);
 
@@ -257,10 +257,8 @@ pub fn parse_alfa_json(raw_json: &str) -> Vec<RawBankTransaction> {
             .or_else(|| item.get("timestamp").and_then(Value::as_i64))
             .unwrap_or(0);
 
-        let raw_comment = first_non_empty_str(
-            item,
-            &["purpose", "comment", "message", "description"],
-        );
+        let raw_comment =
+            first_non_empty_str(item, &["purpose", "comment", "message", "description"]);
         let sender_hint = first_non_empty_opt(item, &["counterpartyName", "senderName"]);
         let external_tx_id = first_non_empty_opt(item, &["operationId", "id"]);
 
