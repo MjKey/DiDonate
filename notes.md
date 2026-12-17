@@ -182,5 +182,24 @@
   - `apps/desktop/src/App.tsx`: подвкладки в разделе «OBS и Алерты» («Сервер и очередь», «Конструктор AlertBox и медиа», «Цели и StreamLabels», «TTS и Модерация»).
   - В `ROADMAP.md` отмечены пункты `4.1`–`4.4`.
 
+---
+
+## 2026-12-17 — Реализация Фазы 5: DonationAlerts API, HMAC Webhooks, Twitch Chat, локальный API и очередь доставок
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - `crates/integrations`:
+    - `donationalerts.rs`: `DonationAlertsForwarder` (`POST /api/v1/custom_alert`), `build_da_oauth_url` (scope `oauth-custom_alert-store`), `render_template`.
+    - `webhook.rs`: `WebhookForwarder` + чистая реализация `compute_hmac_sha256_hex` (`X-DiDonate-Signature: sha256=...`, проверено на RFC 4231 test vector).
+    - `twitch_chat.rs`: `TwitchChatForwarder` (`POST https://api.twitch.tv/helix/chat/messages`).
+    - `future.rs`: заглушки `DonatePayForwarder`, `StreamElementsForwarder`, `ObsWebSocketForwarder` для v1.1+.
+    - `lib.rs`: `next_retry_delay_secs` (`5 → 15 → 60 → 300`), unit-тесты.
+  - `apps/desktop/src-tauri/src/local_db.rs`: методы `integrations` и `forward_deliveries` (`enqueue_forward_deliveries`, `list_due_forward_deliveries`, `mark_delivery_delivered`, `mark_delivery_failed`, `list_recent_deliveries`, тест `integrations_and_deliveries_roundtrip`).
+  - `apps/desktop/src-tauri/src/forwarder.rs` + `secrets.rs`: персистентный воркер с экспоненциальным backoff и хранением секретов в Windows Credential Manager, Tauri-команды `integrations_get_state`, `integration_save_*`, `integration_test_forward`.
+  - `apps/desktop/src-tauri/src/obs_server.rs`: поддержка `Authorization: Bearer <token>`, эндпоинты `/api/v1/donations`, `/api/v1/stats`, `/api/v1/goals`, `/api/v1/events/ws`.
+  - `apps/desktop/src/App.tsx`: вкладка «DonationAlerts и API» с честной подсказкой про `custom_alert`, формами DA/Webhook/Twitch Chat, документацией локального API и логом `forward_deliveries`.
+  - В `ROADMAP.md` отмечены пункты `5.1`–`5.4`.
+
+
 
 

@@ -16,6 +16,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
 use crate::alert_engine::AlertQueue;
+use crate::forwarder::ForwarderRuntime;
 use crate::local_db::{LocalDb, StoredDonation, CACHE_BANK_FILTER};
 use crate::moderation;
 use crate::security::{self, DisplayAffinityStatus};
@@ -185,6 +186,7 @@ impl BankManager {
         &self,
         db: &LocalDb,
         alert_queue: &AlertQueue,
+        forwarder: Option<&ForwarderRuntime>,
         bank: BankCode,
         txs: &[RawBankTransaction],
         is_baseline: bool,
@@ -288,6 +290,9 @@ impl BankManager {
             if db.record_bank_donation_atomic(&stored)? {
                 if should_queue {
                     let _ = db.add_donation_to_active_goals(tx.amount_minor);
+                    if let Some(fwd) = forwarder {
+                        fwd.enqueue_donation(db, &id);
+                    }
                     let normalized = NormalizedDonation {
                         id,
                         dedup_key: eval.dedup_key,
@@ -589,6 +594,7 @@ pub fn bank_ingest_transactions(
     state.banks.ingest_transactions_inner(
         &state.db,
         &state.alert_queue,
+        Some(&state.forwarder),
         bank,
         &transactions,
         is_baseline,
@@ -609,6 +615,7 @@ pub fn bank_ingest_payload(
     state.banks.ingest_transactions_inner(
         &state.db,
         &state.alert_queue,
+        Some(&state.forwarder),
         bank,
         &txs,
         is_baseline,
@@ -632,6 +639,7 @@ pub fn bank_ingest_dom(
     state.banks.ingest_transactions_inner(
         &state.db,
         &state.alert_queue,
+        Some(&state.forwarder),
         bank,
         &txs,
         is_baseline,
@@ -677,6 +685,7 @@ mod tests {
             .ingest_transactions_inner(
                 &db,
                 &queue,
+                None,
                 BankCode::Tbank,
                 std::slice::from_ref(&old_tx),
                 true,
@@ -710,6 +719,7 @@ mod tests {
             .ingest_transactions_inner(
                 &db,
                 &queue,
+                None,
                 BankCode::Tbank,
                 &[old_tx, new_tx.clone(), personal_tx],
                 false,
@@ -720,7 +730,15 @@ mod tests {
         assert_eq!(queue.status().pending.len(), 1);
 
         let second_pass = manager
-            .ingest_transactions_inner(&db, &queue, BankCode::Tbank, &[new_tx], false, None)
+            .ingest_transactions_inner(
+                &db,
+                &queue,
+                None,
+                BankCode::Tbank,
+                &[new_tx],
+                false,
+                None,
+            )
             .unwrap();
         assert_eq!(second_pass.alerts_queued, 0);
         assert_eq!(second_pass.duplicates_skipped, 1);

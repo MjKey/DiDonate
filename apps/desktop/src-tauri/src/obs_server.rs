@@ -47,6 +47,7 @@ pub struct ObsStatus {
     pub goal_url: Option<String>,
     pub stats_url: Option<String>,
     pub ticker_url: Option<String>,
+    pub api_base_url: Option<String>,
     pub error: Option<String>,
 }
 
@@ -113,6 +114,7 @@ impl ObsRuntime {
                 goal_url: None,
                 stats_url: None,
                 ticker_url: None,
+                api_base_url: None,
                 error,
             };
         }
@@ -125,6 +127,7 @@ impl ObsRuntime {
             goal_url: Some(format!("{base}/widgets/goal?{q}")),
             stats_url: Some(format!("{base}/widgets/stats?{q}")),
             ticker_url: Some(format!("{base}/widgets/ticker?{q}")),
+            api_base_url: Some(format!("{base}/api/v1")),
             error: None,
         }
     }
@@ -139,7 +142,14 @@ fn authorized(headers: &HeaderMap, query: &WidgetQuery, state: &ServerState) -> 
     let origin_ok = origins.iter().count() == 0
         || (origins.iter().count() == 1
             && headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) == Some(&expected_origin));
-    host_ok && origin_ok && query.token.as_deref() == Some(&state.token)
+    let bearer_token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|raw| raw.strip_prefix("Bearer "))
+        .map(str::trim);
+    let token_ok = query.token.as_deref() == Some(&state.token)
+        || bearer_token == Some(&state.token);
+    host_ok && origin_ok && token_ok
 }
 
 fn serve_widget(
@@ -278,6 +288,51 @@ async fn forward_events(mut socket: WebSocket, mut receiver: broadcast::Receiver
     }
 }
 
+async fn api_donations(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    if !authorized(&headers, &query, &state) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let list = match state.db.as_deref() {
+        Some(db) => db.list_donations(50).unwrap_or_default(),
+        None => Vec::new(),
+    };
+    Json(serde_json::json!({ "donations": list })).into_response()
+}
+
+async fn api_stats(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    if !authorized(&headers, &query, &state) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let stats = state
+        .db
+        .as_deref()
+        .and_then(|db| db.stats_summary().ok());
+    Json(serde_json::json!({ "stats": stats })).into_response()
+}
+
+async fn api_goals(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    if !authorized(&headers, &query, &state) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let goals = match state.db.as_deref() {
+        Some(db) => db.list_donation_goals().unwrap_or_default(),
+        None => Vec::new(),
+    };
+    Json(serde_json::json!({ "goals": goals })).into_response()
+}
+
 fn router(state: ServerState) -> Router {
     Router::new()
         .route("/widgets/alert", get(alert))
@@ -287,6 +342,10 @@ fn router(state: ServerState) -> Router {
         .route("/media/{file_id}", get(media_file))
         .route("/api/v1/obs/snapshot", get(snapshot))
         .route("/api/v1/obs/ws", get(websocket))
+        .route("/api/v1/events/ws", get(websocket))
+        .route("/api/v1/donations", get(api_donations))
+        .route("/api/v1/stats", get(api_stats))
+        .route("/api/v1/goals", get(api_goals))
         .with_state(state)
 }
 
@@ -326,6 +385,16 @@ mod tests {
                 StatusCode::OK
             );
         }
+        assert_eq!(
+            client
+                .get(format!("{base}/api/v1/donations"))
+                .header(header::AUTHORIZATION, "Bearer secret")
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::OK
+        );
         let url = format!("{base}/widgets/alert?token=secret");
         assert_eq!(
             client

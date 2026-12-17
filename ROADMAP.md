@@ -187,17 +187,17 @@
 **Цель:** позволить отправлять распознанные прямые донаты в DonationAlerts и другие сервисы/автоматизации.
 **Зависимости:** Фаза 2 и Фаза 3.
 
-- [ ] **5.1. Ядро форвардинга (`crates/integrations`):**
+- [x] **5.1. Ядро форвардинга (`crates/integrations`):**
   - Реализовать асинхронный трейт `DonationForwarder` и персистентную очередь `forward_deliveries` с экспоненциальным backoff и логом статусов в UI.
-- [ ] **5.2. Интеграция DonationAlerts API:**
+- [x] **5.2. Интеграция DonationAlerts API:**
   - Реализовать OAuth2 авторизацию в DonationAlerts со scope `oauth-custom_alert-store` (хранение токена в Windows Credential Manager).
   - Отправка оповещений на `POST https://www.donationalerts.com/api/v1/custom_alert` с настраиваемыми шаблонами заголовка/текста и опцией прикрепления медиа.
   - Отразить в UI честную подсказку: интеграция отправляет полноценный визуальный/звуковой алерт в виджеты DA, но по ограничениям API DA не формирует фиктивную финансовую транзакцию в статистике DA.
-- [ ] **5.3. Outgoing Webhooks, Twitch Chat и локальный API:**
+- [x] **5.3. Outgoing Webhooks, Twitch Chat и локальный API:**
   - Универсальный Webhook (`POST` JSON + подпись `X-DiDonate-Signature` HMAC-SHA256) для Streamer.bot, SAMMI, Discord, Telegram, n8n.
   - Опциональный анонс доната в чат Twitch канала.
   - Открытый локальный Event WebSocket / REST API (`127.0.0.1:<port>/api/v1/...`) для пользовательских скриптов и оверлеев.
-- [ ] **5.4. Задел под будущие интеграции:**
+- [x] **5.4. Задел под будущие интеграции:**
   - Подготовить интерфейсы/модули-заглушки (v1.1+): DonatePay, StreamElements, OBS WebSocket (автопереключение сцен/фильтров при крупном донате).
 
 **Definition of Done (Фаза 5):**

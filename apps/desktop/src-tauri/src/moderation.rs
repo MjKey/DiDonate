@@ -219,6 +219,8 @@ pub fn moderation_decide(
 }
 
 fn push_approved_to_queue(state: &AppState, stored: StoredDonation, keep_message: bool) {
+    let _ = state.db.add_donation_to_active_goals(stored.amount_minor);
+    state.forwarder.enqueue_donation(&state.db, &stored.id);
     let normalized = NormalizedDonation {
         id: stored.id,
         dedup_key: stored.dedup_key,

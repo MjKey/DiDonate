@@ -231,6 +231,28 @@ pub struct StatsSummary {
     pub top_donors: Vec<TopDonor>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntegrationRecord {
+    pub id: String,
+    pub provider: String,
+    pub is_enabled: bool,
+    pub config_json: String,
+    pub secret_ref: Option<String>,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForwardDeliveryRecord {
+    pub id: String,
+    pub donation_id: String,
+    pub integration_id: String,
+    pub status: String,
+    pub attempts: i32,
+    pub last_error: Option<String>,
+    pub next_retry_at: Option<String>,
+    pub delivered_at: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 struct FingerprintCard {
     bank_code: String,
@@ -848,6 +870,184 @@ impl LocalDb {
             top_donors,
         })
     }
+
+    pub fn list_integrations(&self) -> Result<Vec<IntegrationRecord>, String> {
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, provider, is_enabled, config_json, secret_ref, updated_at
+                 FROM integrations
+                 ORDER BY provider ASC",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(IntegrationRecord {
+                    id: row.get(0)?,
+                    provider: row.get(1)?,
+                    is_enabled: row.get::<_, i64>(2)? != 0,
+                    config_json: row.get(3)?,
+                    secret_ref: row.get(4)?,
+                    updated_at: row.get(5)?,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn upsert_integration(&self, rec: &IntegrationRecord) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "INSERT INTO integrations (
+                    id, provider, is_enabled, config_json, secret_ref, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(id) DO UPDATE SET
+                   provider = excluded.provider,
+                   is_enabled = excluded.is_enabled,
+                   config_json = excluded.config_json,
+                   secret_ref = excluded.secret_ref,
+                   updated_at = excluded.updated_at",
+                params![
+                    rec.id,
+                    rec.provider,
+                    i64::from(rec.is_enabled),
+                    rec.config_json,
+                    rec.secret_ref,
+                    rec.updated_at,
+                ],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn enqueue_forward_deliveries(&self, donation_id: &str) -> Result<usize, String> {
+        let integrations = self.list_integrations()?;
+        let conn = self.lock();
+        let mut count = 0usize;
+        for intg in integrations.into_iter().filter(|i| i.is_enabled) {
+            let deliv_id = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO forward_deliveries (
+                    id, donation_id, integration_id, status, attempts,
+                    last_error, next_retry_at, delivered_at
+                 ) VALUES (?1, ?2, ?3, 'pending', 0, NULL, NULL, NULL)",
+                params![deliv_id, donation_id, intg.id],
+            )
+            .map_err(|err| err.to_string())?;
+            count += 1;
+        }
+        Ok(count)
+    }
+
+    pub fn list_due_forward_deliveries(
+        &self,
+        now_iso: &str,
+    ) -> Result<Vec<ForwardDeliveryRecord>, String> {
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, donation_id, integration_id, status, attempts,
+                        last_error, next_retry_at, delivered_at
+                 FROM forward_deliveries
+                 WHERE status IN ('pending', 'retry')
+                   AND (next_retry_at IS NULL OR next_retry_at <= ?1)
+                 ORDER BY rowid ASC
+                 LIMIT 25",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map(params![now_iso], |row| {
+                Ok(ForwardDeliveryRecord {
+                    id: row.get(0)?,
+                    donation_id: row.get(1)?,
+                    integration_id: row.get(2)?,
+                    status: row.get(3)?,
+                    attempts: row.get(4)?,
+                    last_error: row.get(5)?,
+                    next_retry_at: row.get(6)?,
+                    delivered_at: row.get(7)?,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn mark_delivery_delivered(&self, id: &str, now_iso: &str) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "UPDATE forward_deliveries
+                 SET status = 'delivered', attempts = attempts + 1,
+                     last_error = NULL, next_retry_at = NULL, delivered_at = ?2
+                 WHERE id = ?1",
+                params![id, now_iso],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn mark_delivery_failed(
+        &self,
+        id: &str,
+        attempts: i32,
+        error: &str,
+        next_retry_at: Option<&str>,
+        final_failed: bool,
+    ) -> Result<(), String> {
+        let status = if final_failed { "failed" } else { "retry" };
+        self.lock()
+            .execute(
+                "UPDATE forward_deliveries
+                 SET status = ?2, attempts = ?3, last_error = ?4, next_retry_at = ?5
+                 WHERE id = ?1",
+                params![id, status, attempts, error, next_retry_at],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_recent_deliveries(
+        &self,
+        limit: usize,
+    ) -> Result<Vec<ForwardDeliveryRecord>, String> {
+        let clamped = limit.clamp(1, 100) as i64;
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, donation_id, integration_id, status, attempts,
+                        last_error, next_retry_at, delivered_at
+                 FROM forward_deliveries
+                 ORDER BY rowid DESC
+                 LIMIT ?1",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map(params![clamped], |row| {
+                Ok(ForwardDeliveryRecord {
+                    id: row.get(0)?,
+                    donation_id: row.get(1)?,
+                    integration_id: row.get(2)?,
+                    status: row.get(3)?,
+                    attempts: row.get(4)?,
+                    last_error: row.get(5)?,
+                    next_retry_at: row.get(6)?,
+                    delivered_at: row.get(7)?,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
 }
 
 fn insert_donation_row(conn: &Connection, donation: &StoredDonation) -> Result<(), String> {
@@ -1024,6 +1224,56 @@ mod tests {
         assert!(!db.record_bank_donation_atomic(&dup).unwrap());
         assert_eq!(db.count_seen_transactions("tbank").unwrap(), 2);
         assert_eq!(db.list_donations(10).unwrap().len(), 1);
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
+    }
+
+    #[test]
+    fn integrations_and_deliveries_roundtrip() {
+        let path = std::env::temp_dir().join(format!("didonate-fwd-{}.db", Uuid::new_v4()));
+        let key = "66".repeat(32);
+        let db = LocalDb::open(&path, &key).unwrap();
+
+        let don = StoredDonation {
+            id: "d-1".to_owned(),
+            dedup_key: "dk-1".to_owned(),
+            bank_code: "tbank".to_owned(),
+            amount_minor: 50_000,
+            currency: "RUB".to_owned(),
+            donor_name: Some("Tester".to_owned()),
+            message: Some("Msg".to_owned()),
+            raw_comment: String::new(),
+            is_anonymous: false,
+            is_test: false,
+            moderation_status: "approved".to_owned(),
+            alert_status: "queued".to_owned(),
+            received_at: "2026-12-17T12:00:00Z".to_owned(),
+            created_at: "2026-12-17T12:00:00Z".to_owned(),
+        };
+        db.insert_donation(&don).unwrap();
+
+        let intg = IntegrationRecord {
+            id: "webhook".to_owned(),
+            provider: "webhook".to_owned(),
+            is_enabled: true,
+            config_json: "{}".to_owned(),
+            secret_ref: None,
+            updated_at: "2026-12-17T12:00:00Z".to_owned(),
+        };
+        db.upsert_integration(&intg).unwrap();
+        assert_eq!(db.enqueue_forward_deliveries("d-1").unwrap(), 1);
+
+        let due = db.list_due_forward_deliveries("2026-12-17T12:01:00Z").unwrap();
+        assert_eq!(due.len(), 1);
+        db.mark_delivery_delivered(&due[0].id, "2026-12-17T12:01:05Z").unwrap();
+        assert!(db
+            .list_due_forward_deliveries("2026-12-17T12:02:00Z")
+            .unwrap()
+            .is_empty());
+        assert_eq!(db.list_recent_deliveries(10).unwrap()[0].status, "delivered");
 
         drop(db);
         let _ = std::fs::remove_file(&path);

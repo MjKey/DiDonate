@@ -111,7 +111,48 @@ interface ObsStatus {
   goal_url: string | null;
   stats_url: string | null;
   ticker_url: string | null;
+  api_base_url: string | null;
   error: string | null;
+}
+
+interface ForwardDeliveryRecord {
+  id: string;
+  donation_id: string;
+  integration_id: string;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  next_retry_at: string | null;
+  delivered_at: string | null;
+}
+
+interface IntegrationsDashboardState {
+  donationalerts: {
+    enabled: boolean;
+    has_token: boolean;
+    config: {
+      api_base_url: string;
+      header_template: string;
+      image_url: string | null;
+      sound_url: string | null;
+    };
+  };
+  webhook: {
+    enabled: boolean;
+    has_secret: boolean;
+    url: string;
+  };
+  twitch_chat: {
+    enabled: boolean;
+    has_token: boolean;
+    config: {
+      client_id: string;
+      broadcaster_id: string;
+      sender_id: string;
+      template: string;
+    };
+  };
+  deliveries: ForwardDeliveryRecord[];
 }
 
 type ObsSubTab = "queue" | "variations" | "goals" | "tts_mod";
@@ -421,6 +462,47 @@ export default function App() {
   const [rulePattern, setRulePattern] = useState("");
   const [ruleAction, setRuleAction] = useState("mask");
 
+  const [intgDash, setIntgDash] = useState<IntegrationsDashboardState | null>(null);
+  const [intgBusy, setIntgBusy] = useState(false);
+  const [intgError, setIntgError] = useState<string | null>(null);
+  const [intgNotice, setIntgNotice] = useState<string | null>(null);
+  const [daEnabled, setDaEnabled] = useState(false);
+  const [daHeaderTpl, setDaHeaderTpl] = useState("{donor} — {amount} {currency}");
+  const [daToken, setDaToken] = useState("");
+  const [whEnabled, setWhEnabled] = useState(false);
+  const [whUrl, setWhUrl] = useState("");
+  const [whSecret, setWhSecret] = useState("");
+  const [tcEnabled, setTcEnabled] = useState(false);
+  const [tcClientId, setTcClientId] = useState("");
+  const [tcBroadcasterId, setTcBroadcasterId] = useState("");
+  const [tcSenderId, setTcSenderId] = useState("");
+  const [tcTemplate, setTcTemplate] = useState(
+    "Спасибо, {donor}, за поддержку на {amount} {currency}!"
+  );
+  const [tcToken, setTcToken] = useState("");
+
+  async function refreshIntegrations() {
+    try {
+      const [data, status] = await Promise.all([
+        invoke<IntegrationsDashboardState>("integrations_get_state"),
+        invoke<ObsStatus>("obs_status"),
+      ]);
+      setIntgDash(data);
+      setObsStatus(status);
+      setDaEnabled(data.donationalerts.enabled);
+      setDaHeaderTpl(data.donationalerts.config.header_template);
+      setWhEnabled(data.webhook.enabled);
+      setWhUrl(data.webhook.url);
+      setTcEnabled(data.twitch_chat.enabled);
+      setTcClientId(data.twitch_chat.config.client_id);
+      setTcBroadcasterId(data.twitch_chat.config.broadcaster_id);
+      setTcSenderId(data.twitch_chat.config.sender_id);
+      setTcTemplate(data.twitch_chat.config.template);
+    } catch (err) {
+      setIntgError(String(err));
+    }
+  }
+
   async function refreshBanksState() {
     try {
       const next = await invoke<BanksDashboardState>("banks_get_status");
@@ -503,6 +585,11 @@ export default function App() {
       void refreshBanksState();
     }, 2500);
     return () => window.clearInterval(timer);
+  }, [tab]);
+
+  useEffect(() => {
+    if (tab !== "integrations") return;
+    void refreshIntegrations();
   }, [tab]);
 
   useEffect(() => {
@@ -924,7 +1011,7 @@ export default function App() {
           className={`nav-btn ${tab === "integrations" ? "active" : ""}`}
           onClick={() => setTab("integrations")}
         >
-          DonationAlerts и API (Ф5)
+          DonationAlerts и API
         </button>
       </aside>
 
@@ -2427,7 +2514,290 @@ export default function App() {
           </>
         )}
 
-        {tab !== "account" && tab !== "core" && tab !== "obs" && tab !== "banks" && (
+        {tab === "integrations" && (
+          <>
+            <div className="card">
+              <span className="badge">Фаза 5 · Внешние интеграции и локальный API</span>
+              <h2 style={{ margin: "12px 0 6px" }}>DonationAlerts, Webhooks, Twitch Chat и API</h2>
+              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
+                Асинхронная очередь доставки (<code>forward_deliveries</code>) с экспоненциальным
+                backoff (5с → 15с → 60с → 5мин) работает в фоне и не задерживает локальные алерты OBS.
+              </p>
+            </div>
+
+            {intgError && <div className="msg-box error">{intgError}</div>}
+            {intgNotice && <div className="msg-box ok">{intgNotice}</div>}
+
+            <div className="card">
+              <div className="row-between">
+                <h3 className="section-title">DonationAlerts API (custom_alert)</h3>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={daEnabled}
+                    onChange={(e) => setDaEnabled(e.target.checked)}
+                  />
+                  Включить отправку в DA
+                </label>
+              </div>
+              <div className="msg-box warn" style={{ marginTop: 10 }}>
+                Интеграция отправляет полноценный визуальный/звуковой алерт в виджеты DA через{" "}
+                <code>POST /api/v1/custom_alert</code> (scope <code>oauth-custom_alert-store</code>),
+                но по ограничениям API DA не создаёт фиктивную финансовую операцию в балансе DA.
+              </div>
+              <div className="grid-2" style={{ marginBottom: 12 }}>
+                <div>
+                  <label>Шаблон заголовка</label>
+                  <input value={daHeaderTpl} onChange={(e) => setDaHeaderTpl(e.target.value)} />
+                </div>
+                <div>
+                  <label>
+                    OAuth Bearer токен (
+                    {intgDash?.donationalerts.has_token ? "сохранён в Credential Manager" : "не задан"})
+                  </label>
+                  <input
+                    type="password"
+                    value={daToken}
+                    onChange={(e) => setDaToken(e.target.value)}
+                    placeholder="Оставьте пустым, чтобы не менять"
+                  />
+                </div>
+              </div>
+              <div className="row-actions">
+                <button
+                  className="btn small"
+                  disabled={intgBusy}
+                  onClick={() => {
+                    setIntgBusy(true);
+                    setIntgError(null);
+                    setIntgNotice(null);
+                    void invoke<IntegrationsDashboardState>("integration_save_donationalerts", {
+                      enabled: daEnabled,
+                      config: {
+                        api_base_url: "https://www.donationalerts.com",
+                        header_template: daHeaderTpl,
+                        image_url: null,
+                        sound_url: null,
+                      },
+                      accessToken: daToken.trim() || null,
+                    })
+                      .then((next) => {
+                        setIntgDash(next);
+                        setDaToken("");
+                        setIntgNotice("Настройки DonationAlerts сохранены.");
+                      })
+                      .catch((err) => setIntgError(String(err)))
+                      .finally(() => setIntgBusy(false));
+                  }}
+                >
+                  Сохранить DA
+                </button>
+                <button
+                  className="btn secondary small"
+                  disabled={intgBusy}
+                  onClick={() => {
+                    setIntgBusy(true);
+                    setIntgError(null);
+                    void invoke("integration_test_forward", { provider: "donationalerts" })
+                      .then(() => setIntgNotice("Тестовый алерт отправлен в DonationAlerts."))
+                      .catch((err) => setIntgError(String(err)))
+                      .finally(() => setIntgBusy(false));
+                  }}
+                >
+                  Тест DA
+                </button>
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="row-between">
+                <h3 className="section-title">Outgoing Webhooks (HMAC-SHA256)</h3>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={whEnabled}
+                    onChange={(e) => setWhEnabled(e.target.checked)}
+                  />
+                  Включить Webhook
+                </label>
+              </div>
+              <div className="grid-2" style={{ marginTop: 10, marginBottom: 12 }}>
+                <div>
+                  <label>URL (Streamer.bot, SAMMI, Discord, n8n)</label>
+                  <input
+                    value={whUrl}
+                    onChange={(e) => setWhUrl(e.target.value)}
+                    placeholder="https://example.com/webhook"
+                  />
+                </div>
+                <div>
+                  <label>
+                    HMAC-секрет X-DiDonate-Signature (
+                    {intgDash?.webhook.has_secret ? "сохранён" : "не задан"})
+                  </label>
+                  <input
+                    type="password"
+                    value={whSecret}
+                    onChange={(e) => setWhSecret(e.target.value)}
+                    placeholder="Оставьте пустым, чтобы не менять"
+                  />
+                </div>
+              </div>
+              <div className="row-actions">
+                <button
+                  className="btn small"
+                  disabled={intgBusy}
+                  onClick={() => {
+                    setIntgBusy(true);
+                    setIntgError(null);
+                    void invoke<IntegrationsDashboardState>("integration_save_webhook", {
+                      enabled: whEnabled,
+                      url: whUrl,
+                      secret: whSecret.trim() || null,
+                    })
+                      .then((next) => {
+                        setIntgDash(next);
+                        setWhSecret("");
+                        setIntgNotice("Настройки Webhook сохранены.");
+                      })
+                      .catch((err) => setIntgError(String(err)))
+                      .finally(() => setIntgBusy(false));
+                  }}
+                >
+                  Сохранить Webhook
+                </button>
+                <button
+                  className="btn secondary small"
+                  disabled={intgBusy}
+                  onClick={() => {
+                    setIntgBusy(true);
+                    setIntgError(null);
+                    void invoke("integration_test_forward", { provider: "webhook" })
+                      .then(() => setIntgNotice("Тестовый Webhook доставлен."))
+                      .catch((err) => setIntgError(String(err)))
+                      .finally(() => setIntgBusy(false));
+                  }}
+                >
+                  Тест Webhook
+                </button>
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="row-between">
+                <h3 className="section-title">Twitch Chat Bot (анонс донатов в чат)</h3>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={tcEnabled}
+                    onChange={(e) => setTcEnabled(e.target.checked)}
+                  />
+                  Включить анонс в чат
+                </label>
+              </div>
+              <div className="grid-2" style={{ marginTop: 10, marginBottom: 12 }}>
+                <div>
+                  <label>Twitch Client ID</label>
+                  <input value={tcClientId} onChange={(e) => setTcClientId(e.target.value)} />
+                </div>
+                <div>
+                  <label>Broadcaster ID</label>
+                  <input
+                    value={tcBroadcasterId}
+                    onChange={(e) => setTcBroadcasterId(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid-2" style={{ marginBottom: 12 }}>
+                <div>
+                  <label>Sender ID</label>
+                  <input value={tcSenderId} onChange={(e) => setTcSenderId(e.target.value)} />
+                </div>
+                <div>
+                  <label>
+                    Chat OAuth Token ({intgDash?.twitch_chat.has_token ? "сохранён" : "не задан"})
+                  </label>
+                  <input
+                    type="password"
+                    value={tcToken}
+                    onChange={(e) => setTcToken(e.target.value)}
+                    placeholder="Оставьте пустым, чтобы не менять"
+                  />
+                </div>
+              </div>
+              <div style={{ marginBottom: 12 }}>
+                <label>Шаблон сообщения в чат</label>
+                <input value={tcTemplate} onChange={(e) => setTcTemplate(e.target.value)} />
+              </div>
+              <button
+                className="btn small"
+                disabled={intgBusy}
+                onClick={() => {
+                  setIntgBusy(true);
+                  setIntgError(null);
+                  void invoke<IntegrationsDashboardState>("integration_save_twitch_chat", {
+                    enabled: tcEnabled,
+                    config: {
+                      client_id: tcClientId,
+                      broadcaster_id: tcBroadcasterId,
+                      sender_id: tcSenderId,
+                      template: tcTemplate,
+                    },
+                    accessToken: tcToken.trim() || null,
+                  })
+                    .then((next) => {
+                      setIntgDash(next);
+                      setTcToken("");
+                      setIntgNotice("Настройки Twitch Chat сохранены.");
+                    })
+                    .catch((err) => setIntgError(String(err)))
+                    .finally(() => setIntgBusy(false));
+                }}
+              >
+                Сохранить Twitch Chat
+              </button>
+            </div>
+
+            <div className="card">
+              <h3 className="section-title">Локальный Event/REST API и задел v1.1+</h3>
+              <div className="mono" style={{ fontSize: 12, marginBottom: 10 }}>
+                REST: {(obsStatus?.api_base_url ?? "http://127.0.0.1:39110/api/v1") + "/donations"} ·{" "}
+                {"/stats"} · {"/goals"}
+                <br />
+                WebSocket: ws://127.0.0.1:39110/api/v1/events/ws
+                <br />
+                Заголовок: Authorization: Bearer &lt;obs_widget_token&gt;
+              </div>
+              <p className="muted" style={{ marginBottom: 10 }}>
+                В будущих версиях (v1.1+) подготовлены интерфейсы <code>DonationForwarder</code>:{" "}
+                DonatePay, StreamElements и OBS WebSocket v5 (триггеры сцен).
+              </p>
+              <h4 className="section-title small">
+                Очередь доставок ({intgDash?.deliveries.length ?? 0})
+              </h4>
+              <div className="list">
+                {(intgDash?.deliveries ?? []).map((d) => (
+                  <div className="list-item" key={d.id}>
+                    <div>
+                      <strong>{d.integration_id}</strong> · донат <code>{d.donation_id}</code> ·{" "}
+                      попыток: {d.attempts}
+                      {d.last_error && <div className="muted">{d.last_error}</div>}
+                    </div>
+                    <span className={`pill ${d.status === "delivered" ? "on" : "off"}`}>
+                      {d.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab !== "account" &&
+          tab !== "core" &&
+          tab !== "obs" &&
+          tab !== "banks" &&
+          tab !== "integrations" && (
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Раздел в дорожной карте</h2>
             <p style={{ color: "#94a3b8" }}>

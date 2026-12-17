@@ -9,5 +9,8 @@ description = "External donation forwarders (DonationAlerts API, HMAC webhooks, 
 [dependencies]
 async-trait.workspace = true
 donate-core = { path = "../donate-core" }
+reqwest.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true

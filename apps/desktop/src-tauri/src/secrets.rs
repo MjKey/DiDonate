@@ -3,6 +3,9 @@
 
 pub const SECRET_DB_KEY: &str = "db_master_key";
 pub const SECRET_SESSION: &str = "desktop_session";
+pub const SECRET_DA_TOKEN: &str = "donationalerts_token";
+pub const SECRET_WEBHOOK_SECRET: &str = "webhook_hmac_secret";
+pub const SECRET_TWITCH_CHAT_TOKEN: &str = "twitch_chat_token";
 
 fn target_name(name: &str) -> String {
     format!("DiDonate:{name}")

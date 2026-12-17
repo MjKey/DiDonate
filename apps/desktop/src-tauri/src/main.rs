@@ -4,6 +4,7 @@ mod alert_engine;
 mod api_client;
 mod auth;
 mod bank_manager;
+mod forwarder;
 mod hotkeys;
 mod local_db;
 mod moderation;
@@ -28,6 +29,7 @@ use donate_core::{
     all_banks, format_comment, parse_comment, validate_card, BankCode, BankDto,
     CommentFormatOptions, FormattedComment, ParsedDonationComment, ValidatedCard,
 };
+use forwarder::ForwarderRuntime;
 use integrations::NormalizedDonation;
 use local_db::{LocalDb, CACHE_PUBLISH_ENABLED, CACHE_STORAGE_MODE};
 use relay_client::RelayRuntime;
@@ -61,6 +63,7 @@ pub struct AppState {
     pub banks: Arc<BankManager>,
     pub network_audit: Arc<NetworkAuditLog>,
     pub tts: Arc<TtsRuntime>,
+    pub forwarder: Arc<ForwarderRuntime>,
     pub login_in_progress: Arc<AtomicBool>,
 }
 
@@ -91,6 +94,7 @@ impl AppState {
         ));
         let banks = Arc::new(BankManager::new(&db));
         let network_audit = Arc::new(NetworkAuditLog::default());
+        let forwarder = Arc::new(ForwarderRuntime::default());
         Ok(Self {
             api,
             db,
@@ -102,6 +106,7 @@ impl AppState {
             banks,
             network_audit,
             tts,
+            forwarder,
             login_in_progress: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -322,6 +327,8 @@ fn main() {
             let obs_state = state.clone();
             obs_state.obs.start();
 
+            state.forwarder.start(state.db.clone());
+
             hotkeys::start_global_hotkeys(state.clone());
 
             let startup_state = state.clone();
@@ -401,7 +408,12 @@ fn main() {
             widgets::goal_reset,
             widgets::goal_delete,
             widgets::stream_labels_export_now,
-            hotkeys::hotkeys_get_bindings
+            hotkeys::hotkeys_get_bindings,
+            forwarder::integrations_get_state,
+            forwarder::integration_save_donationalerts,
+            forwarder::integration_save_webhook,
+            forwarder::integration_save_twitch_chat,
+            forwarder::integration_test_forward
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiDonate desktop application");
