@@ -114,6 +114,14 @@ pub fn apply_exclude_from_capture(_window: &tauri::WebviewWindow) -> DisplayAffi
     }
 }
 
+pub fn dev_mode_display_affinity() -> DisplayAffinityStatus {
+    DisplayAffinityStatus {
+        applied: false,
+        mode: "dev_mode".to_owned(),
+        warning: None,
+    }
+}
+
 #[tauri::command]
 pub fn security_network_log(state: State<'_, AppState>) -> Vec<NetworkAuditEntry> {
     state.network_audit.list()

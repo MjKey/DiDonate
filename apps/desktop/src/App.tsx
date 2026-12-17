@@ -6,6 +6,7 @@ interface AppInfo {
   name: string;
   version: string;
   mode: string;
+  dev_mode: boolean;
   api_base_url: string;
 }
 
@@ -398,16 +399,22 @@ function maskCard(cardNumber: string): string {
 }
 
 function formatDate(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ru-RU");
 }
 
-function checkCardDigits(raw: string): string | null {
+function checkCardDigits(raw: string, devMode = false): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return "Введите номер карты.";
   if (/[^\d\s-]/.test(trimmed)) return "Номер карты должен содержать только цифры.";
   const digits = trimmed.replace(/[\s-]/g, "");
+  if (devMode) {
+    if (digits.length < 12 || digits.length > 19) {
+      return "В режиме -dev укажите от 12 до 19 цифр номера карты.";
+    }
+    return null;
+  }
   if (digits.length < 16 || digits.length > 19) {
     return "Проверьте номер карты: обычно в нём от 16 до 19 цифр.";
   }
@@ -423,7 +430,7 @@ function checkCardDigits(raw: string): string | null {
     doubleDigit = !doubleDigit;
   }
   if (sum % 10 !== 0) {
-    return "Проверьте точность номера карты — возможно, допущена опечатка.";
+    return "Проверьте точность номера карты - возможно, допущена опечатка.";
   }
   return null;
 }
@@ -495,7 +502,7 @@ export default function App() {
   const [intgError, setIntgError] = useState<string | null>(null);
   const [intgNotice, setIntgNotice] = useState<string | null>(null);
   const [daEnabled, setDaEnabled] = useState(false);
-  const [daHeaderTpl, setDaHeaderTpl] = useState("{donor} — {amount} {currency}");
+  const [daHeaderTpl, setDaHeaderTpl] = useState("{donor} - {amount} {currency}");
   const [daToken, setDaToken] = useState("");
   const [whEnabled, setWhEnabled] = useState(false);
   const [whUrl, setWhUrl] = useState("");
@@ -596,7 +603,13 @@ export default function App() {
     invoke<AppInfo>("get_app_info")
       .then(setAppInfo)
       .catch(() =>
-        setAppInfo({ name: "DiDonate", version: "0.1.0", mode: "Локальный клиент", api_base_url: "" })
+        setAppInfo({
+          name: "DiDonate",
+          version: "0.1.0",
+          mode: "Локальный клиент",
+          dev_mode: false,
+          api_base_url: "",
+        })
       );
 
     invoke<BankItem[]>("get_supported_banks")
@@ -718,7 +731,7 @@ export default function App() {
   }
 
   async function handleAddLocalCard() {
-    const validationError = checkCardDigits(newCardNumber);
+    const validationError = checkCardDigits(newCardNumber, Boolean(appInfo?.dev_mode));
     if (validationError) {
       setAccountError(validationError);
       return;
@@ -1002,6 +1015,11 @@ export default function App() {
             <div className="sub">
               {appInfo ? `v${appInfo.version}` : "Клиент для Windows"}
             </div>
+            {appInfo?.dev_mode && (
+              <span className="pill peach" style={{ marginTop: 6 }}>
+                DEV · запись
+              </span>
+            )}
           </div>
         </div>
 
@@ -1132,7 +1150,7 @@ export default function App() {
                       <h3 className="section-title">Режим хранения карт</h3>
                       <div className="muted">
                         Текущий режим: <strong>{modeLabel}</strong> · карт на сайте:{" "}
-                        {account.storage_mode?.payment_methods_count ?? "—"}
+                        {account.storage_mode?.payment_methods_count ?? "-"}
                       </div>
                     </div>
                     <div className="row-actions">
@@ -1258,7 +1276,7 @@ export default function App() {
 
                   {mode === "server" && (
                     <p className="hint">
-                      Добавляйте и редактируйте карты в личном кабинете на сайте — приложение
+                      Добавляйте и редактируйте карты в личном кабинете на сайте - приложение
                       подтянет обновления автоматически.
                     </p>
                   )}
@@ -1323,7 +1341,7 @@ export default function App() {
               <div className="card">
                 <h3 className="section-title">Как начать работу</h3>
                 <p className="muted" style={{ marginBottom: 0 }}>
-                  1. Нажмите «Войти через Twitch» — откроется браузер для быстрого подтверждения.
+                  1. Нажмите «Войти через Twitch» - откроется браузер для быстрого подтверждения.
                   <br />
                   2. Выберите на сайте удобный режим хранения карт: на сервере или только в
                   приложении.
@@ -1345,6 +1363,13 @@ export default function App() {
                 входящие переводы и скрывает окна от захвата экрана в OBS.
               </p>
             </div>
+
+            {appInfo?.dev_mode && (
+              <div className="msg-box warn">
+                Активен режим <strong>-dev</strong>: защита окон банков от захвата экрана,
+                авторазмытие и ограничения доменов сняты для записи видео.
+              </div>
+            )}
 
             {banksError && <div className="msg-box error">{banksError}</div>}
             {banksNotice && <div className="msg-box ok">{banksNotice}</div>}
@@ -1443,9 +1468,11 @@ export default function App() {
                         </span>
                         {bank.window_open && (
                           <span className={`pill ${bank.stream_safe.applied ? "on" : "peach"}`}>
-                            {bank.stream_safe.applied
-                              ? "Скрыто от OBS"
-                              : "Окно открыто"}
+                            {bank.stream_safe.mode === "dev_mode"
+                              ? "Запись разрешена (DEV)"
+                              : bank.stream_safe.applied
+                                ? "Скрыто от OBS"
+                                : "Окно открыто"}
                           </span>
                         )}
                       </div>
@@ -1734,7 +1761,7 @@ export default function App() {
                     <div className="list-item" style={{ marginTop: 12 }}>
                       <div>
                         <strong>
-                          Сейчас на экране: {queueState.current.donation.donor_name ?? "Аноним"} —{" "}
+                          Сейчас на экране: {queueState.current.donation.donor_name ?? "Аноним"} -{" "}
                           {formatMinorAmount(
                             queueState.current.donation.amount_minor,
                             queueState.current.donation.currency

@@ -193,7 +193,7 @@ export function validateCardClient(raw: string): {
       normalized,
       formatted: formatCardGroupsClient(normalized),
       paymentSystem: detectPaymentSystemClient(normalized),
-      error: "Проверьте точность номера карты — возможно, допущена опечатка",
+      error: "Проверьте точность номера карты - возможно, допущена опечатка",
     };
   }
   return {

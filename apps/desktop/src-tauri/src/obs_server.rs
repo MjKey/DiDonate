@@ -30,6 +30,7 @@ struct WidgetAssets;
 struct ServerState {
     token: String,
     port: u16,
+    dev_mode: bool,
     events: broadcast::Sender<String>,
     db: Option<Arc<LocalDb>>,
 }
@@ -57,7 +58,7 @@ struct WidgetQuery {
 }
 
 impl ObsRuntime {
-    pub fn new(db: Option<Arc<LocalDb>>) -> Result<Self, String> {
+    pub fn new(db: Option<Arc<LocalDb>>, dev_mode: bool) -> Result<Self, String> {
         let token = match secrets::get_secret(SECRET)? {
             Some(token) if token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()) => {
                 token
@@ -76,6 +77,7 @@ impl ObsRuntime {
             state: ServerState {
                 token,
                 port: PORT,
+                dev_mode,
                 events,
                 db,
             },
@@ -134,6 +136,9 @@ impl ObsRuntime {
 }
 
 fn authorized(headers: &HeaderMap, query: &WidgetQuery, state: &ServerState) -> bool {
+    if state.dev_mode {
+        return true;
+    }
     let expected_host = format!("127.0.0.1:{}", state.port);
     let expected_origin = format!("http://{expected_host}");
     let host_ok = headers.get_all(header::HOST).iter().count() == 1
@@ -367,6 +372,7 @@ mod tests {
         let state = ServerState {
             token: "secret".to_owned(),
             port,
+            dev_mode: false,
             events: events.clone(),
             db: None,
         };
@@ -456,6 +462,33 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(message.into_text().unwrap(), "hello");
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn dev_mode_relaxes_widget_access() {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (events, _) = broadcast::channel(4);
+        let state = ServerState {
+            token: "secret".to_owned(),
+            port,
+            dev_mode: true,
+            events,
+            db: None,
+        };
+        let task = tokio::spawn(async move {
+            axum::serve(listener, router(state)).await.unwrap();
+        });
+        let client = reqwest::Client::new();
+        let res = client
+            .get(format!("http://127.0.0.1:{port}/widgets/alert"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
         task.abort();
     }
 }

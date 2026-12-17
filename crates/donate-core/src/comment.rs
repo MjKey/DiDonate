@@ -160,7 +160,7 @@ fn starts_with_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
         || rest.starts_with(' ')
         || rest.starts_with('-')
         || rest.starts_with('–')
-        || rest.starts_with('—')
+        || rest.starts_with('-')
     {
         Some(rest.trim_start())
     } else {
@@ -170,7 +170,7 @@ fn starts_with_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
 
 fn split_dash_separator(input: &str) -> Option<(&str, &str)> {
     let mut earliest: Option<(usize, usize)> = None;
-    for sep in [" - ", " – ", " — "] {
+    for sep in [" - ", " – ", " - "] {
         if let Some(pos) = input.find(sep) {
             match earliest {
                 Some((best_pos, _)) if pos >= best_pos => {}
@@ -216,7 +216,7 @@ pub fn parse_comment(raw_comment: &str, expected_prefix: Option<&str>) -> Parsed
         };
     }
 
-    for lead in ["-", "–", "—"] {
+    for lead in ["-", "–", "-"] {
         if let Some(after_dash) = rest.strip_prefix(lead) {
             let msg = after_dash.trim();
             let message = if msg.is_empty() {
@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn parse_supports_various_dashes_and_inner_dashes() {
         let p1 = parse_comment(
-            "Благотворительный донат [Подарок] от Кира — Топ стрим - 10/10!",
+            "Благотворительный донат [Подарок] от Кира - Топ стрим - 10/10!",
             None,
         );
         assert!(p1.matched_prefix);

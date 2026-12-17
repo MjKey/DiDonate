@@ -172,6 +172,7 @@ fn clean_optional_text(value: Option<String>, max_len: usize) -> Result<Option<S
 
 fn validate_local_card(
     input: &LocalCardInput,
+    dev_mode: bool,
 ) -> Result<(String, Option<String>, String, Option<String>), String> {
     let bank_code =
         BankCode::from_str(input.bank_code.trim()).map_err(|_| "Неизвестный банк".to_owned())?;
@@ -180,21 +181,43 @@ fn validate_local_card(
         return Err("Укажите название банка для варианта «Другой банк»".to_owned());
     }
     let recipient_name = clean_optional_text(input.recipient_name.clone(), 64)?;
-    let validated = validate_card(&input.card_number).map_err(|err| match err {
-        CoreError::EmptyCardNumber => "Введите номер карты".to_owned(),
-        CoreError::InvalidCardCharacters => "Номер карты должен содержать только цифры".to_owned(),
-        CoreError::InvalidCardLength { .. } => {
-            "Проверьте номер карты: обычно в нём от 16 до 19 цифр".to_owned()
+    let normalized = if dev_mode {
+        let trimmed = input.card_number.trim();
+        if trimmed.is_empty() {
+            return Err("Введите номер карты".to_owned());
         }
-        CoreError::InvalidCardLuhn => {
-            "Проверьте точность номера карты — возможно, допущена опечатка".to_owned()
+        if trimmed
+            .chars()
+            .any(|ch| !(ch.is_ascii_digit() || ch == ' ' || ch == '-'))
+        {
+            return Err("Номер карты должен содержать только цифры".to_owned());
         }
-        CoreError::UnknownBankCode(_) => "Выбран неподдерживаемый банк".to_owned(),
-    })?;
+        let digits: String = trimmed.chars().filter(|ch| ch.is_ascii_digit()).collect();
+        if !(12..=19).contains(&digits.len()) {
+            return Err("В режиме -dev укажите от 12 до 19 цифр номера карты".to_owned());
+        }
+        digits
+    } else {
+        validate_card(&input.card_number)
+            .map_err(|err| match err {
+                CoreError::EmptyCardNumber => "Введите номер карты".to_owned(),
+                CoreError::InvalidCardCharacters => {
+                    "Номер карты должен содержать только цифры".to_owned()
+                }
+                CoreError::InvalidCardLength { .. } => {
+                    "Проверьте номер карты: обычно в нём от 16 до 19 цифр".to_owned()
+                }
+                CoreError::InvalidCardLuhn => {
+                    "Проверьте точность номера карты - возможно, допущена опечатка".to_owned()
+                }
+                CoreError::UnknownBankCode(_) => "Выбран неподдерживаемый банк".to_owned(),
+            })?
+            .normalized
+    };
     Ok((
         bank_code.as_str().to_owned(),
         custom_bank_name,
-        validated.normalized,
+        normalized,
         recipient_name,
     ))
 }
@@ -422,7 +445,8 @@ pub fn create_local_card(
 ) -> Result<AccountState, String> {
     let state = state.inner();
     require_app_only(state)?;
-    let (bank_code, custom_bank_name, card_number, recipient_name) = validate_local_card(&input)?;
+    let (bank_code, custom_bank_name, card_number, recipient_name) =
+        validate_local_card(&input, state.dev_mode)?;
     let mut cards = state.db.load_cards()?;
     if cards.len() >= MAX_CARDS {
         return Err(format!("Максимум {MAX_CARDS} карт в одном профиле"));

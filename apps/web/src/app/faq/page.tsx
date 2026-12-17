@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SpotlightCard } from "@/components/SpotlightCard";
 
 export const metadata: Metadata = {
-  title: "F.A.Q. и безопасность — DiDonate",
+  title: "F.A.Q. и безопасность - DiDonate",
   description:
     "Ответы на частые вопросы о DiDonate: размещение на своём сервере, какие данные хранятся и как безопасно работает мониторинг банков в приложении.",
 };

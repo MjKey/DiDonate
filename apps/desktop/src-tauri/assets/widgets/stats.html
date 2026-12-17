@@ -15,7 +15,7 @@
 </head>
 <body>
   <div class="panel">
-    <div class="row"><span class="label">Последний донат</span><span class="val" id="last">—</span></div>
+    <div class="row"><span class="label">Последний донат</span><span class="val" id="last">-</span></div>
     <div class="row"><span class="label">Всего собрано</span><span class="val" id="total">0 RUB</span></div>
     <div class="top-title">Топ донатеров</div>
     <div id="tops"></div>
@@ -37,8 +37,8 @@
       function render(stats) {
         if (!stats) return;
         lastEl.textContent = stats.last_amount_minor != null
-          ? `${stats.last_donor || "Аноним"} — ${fmt(stats.last_amount_minor, stats.last_currency)}`
-          : "—";
+          ? `${stats.last_donor || "Аноним"} - ${fmt(stats.last_amount_minor, stats.last_currency)}`
+          : "-";
         totalEl.textContent = `${fmt(stats.total_amount_minor, "RUB")} (${stats.donations_count || 0})`;
         topsEl.innerHTML = "";
         for (const t of (stats.top_donors || [])) {

@@ -47,6 +47,7 @@ struct AppInfo {
     name: &'static str,
     version: &'static str,
     mode: &'static str,
+    dev_mode: bool,
     initial_bank_state: BankSessionState,
     api_base_url: String,
 }
@@ -55,6 +56,7 @@ struct AppInfo {
 pub struct AppState {
     pub api: ApiClient,
     pub db: Arc<LocalDb>,
+    pub dev_mode: bool,
     pub session: Arc<Mutex<Option<auth::Session>>>,
     pub sync: Arc<Mutex<sync::SyncState>>,
     pub relay: Arc<RelayRuntime>,
@@ -67,8 +69,26 @@ pub struct AppState {
     pub login_in_progress: Arc<AtomicBool>,
 }
 
+fn parse_dev_flag<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().skip(1).any(|arg| {
+        let val = arg.as_ref();
+        val.eq_ignore_ascii_case("-dev") || val.eq_ignore_ascii_case("--dev")
+    })
+}
+
+fn detect_dev_mode() -> bool {
+    parse_dev_flag(std::env::args())
+        || std::env::var("DIDONATE_DEV")
+            .is_ok_and(|val| val == "1" || val.eq_ignore_ascii_case("true"))
+}
+
 impl AppState {
     fn initialize() -> Result<Self, String> {
+        let dev_mode = detect_dev_mode();
         let base_url = std::env::var("DIDONATE_API_URL")
             .ok()
             .map(|value| value.trim().trim_end_matches('/').to_owned())
@@ -85,14 +105,14 @@ impl AppState {
             storage_mode,
             ..Default::default()
         }));
-        let obs = Arc::new(ObsRuntime::new(Some(db.clone()))?);
+        let obs = Arc::new(ObsRuntime::new(Some(db.clone()), dev_mode)?);
         let tts = Arc::new(TtsRuntime::new(&db));
         let alert_queue = Arc::new(AlertQueue::new(
             obs.sender(),
             Some(db.clone()),
             Some(tts.clone()),
         ));
-        let banks = Arc::new(BankManager::new(&db));
+        let banks = Arc::new(BankManager::new(&db, dev_mode));
         let network_audit = Arc::new(NetworkAuditLog::default());
         let api_host = api
             .base_url()
@@ -107,6 +127,7 @@ impl AppState {
         Ok(Self {
             api,
             db,
+            dev_mode,
             session,
             sync,
             relay: Arc::new(RelayRuntime::default()),
@@ -142,7 +163,12 @@ fn get_app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         name: "DiDonate",
         version: env!("CARGO_PKG_VERSION"),
-        mode: "Локальный клиент",
+        mode: if state.dev_mode {
+            "DEV (запись)"
+        } else {
+            "Локальный клиент"
+        },
+        dev_mode: state.dev_mode,
         initial_bank_state: BankSessionState::Disconnected,
         api_base_url: state.api.base_url().to_owned(),
     }
@@ -273,6 +299,12 @@ fn main() {
     tauri::Builder::default()
         .setup(move |app| {
             app.manage(state.clone());
+
+            if state.dev_mode {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_title("DiDonate [DEV]");
+                }
+            }
 
             state.alert_queue.start();
 
@@ -455,5 +487,14 @@ mod tests {
             local.relay_ws_url().unwrap(),
             "ws://127.0.0.1:3111/api/v1/relay/ws"
         );
+    }
+
+    #[test]
+    fn parse_dev_flag_handles_cli_variants() {
+        assert!(!parse_dev_flag(["didonate-desktop.exe"]));
+        assert!(parse_dev_flag(["didonate-desktop.exe", "-dev"]));
+        assert!(parse_dev_flag(["didonate-desktop.exe", "--dev"]));
+        assert!(parse_dev_flag(["didonate-desktop.exe", "-DEV"]));
+        assert!(!parse_dev_flag(["-dev"]));
     }
 }

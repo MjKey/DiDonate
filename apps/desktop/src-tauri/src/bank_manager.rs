@@ -71,11 +71,11 @@ struct BankSlot {
 }
 
 impl BankSlot {
-    fn new() -> Self {
+    fn new(dev_mode: bool) -> Self {
         Self {
             state: BankSessionState::Disconnected,
             window_visible: false,
-            blur_enabled: true,
+            blur_enabled: !dev_mode,
             stream_safe: DisplayAffinityStatus::default(),
             custom_url: None,
             last_event_at: None,
@@ -87,13 +87,14 @@ impl BankSlot {
 pub struct BankManager {
     slots: Mutex<HashMap<BankCode, BankSlot>>,
     filter: Mutex<FilterSettings>,
+    dev_mode: bool,
 }
 
 impl BankManager {
-    pub fn new(db: &LocalDb) -> Self {
+    pub fn new(db: &LocalDb, dev_mode: bool) -> Self {
         let mut slots = HashMap::new();
         for bank in MONITORED_BANKS {
-            slots.insert(bank, BankSlot::new());
+            slots.insert(bank, BankSlot::new(dev_mode));
         }
         let filter = db
             .get_cache::<FilterSettings>(CACHE_BANK_FILTER)
@@ -103,6 +104,7 @@ impl BankManager {
         Self {
             slots: Mutex::new(slots),
             filter: Mutex::new(filter),
+            dev_mode,
         }
     }
 
@@ -116,7 +118,10 @@ impl BankManager {
         let banks = MONITORED_BANKS
             .iter()
             .map(|bank| {
-                let slot = guard.get(bank).cloned().unwrap_or_else(BankSlot::new);
+                let slot = guard
+                    .get(bank)
+                    .cloned()
+                    .unwrap_or_else(|| BankSlot::new(self.dev_mode));
                 let label = bank_window_label(*bank);
                 let window = app.and_then(|handle| handle.get_webview_window(&label));
                 let window_open = window.is_some();
@@ -164,7 +169,9 @@ impl BankManager {
 
     pub fn complete_baseline(&self, bank: BankCode) {
         let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+        let slot = guard
+            .entry(bank)
+            .or_insert_with(|| BankSlot::new(self.dev_mode));
         slot.state = BankSessionState::Monitoring;
         slot.last_error = None;
         slot.last_event_at = Some(Utc::now().to_rfc3339());
@@ -172,7 +179,9 @@ impl BankManager {
 
     pub fn report_session_expired(&self, bank: BankCode, reason: Option<String>) {
         let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+        let slot = guard
+            .entry(bank)
+            .or_insert_with(|| BankSlot::new(self.dev_mode));
         slot.state = BankSessionState::SessionExpired;
         slot.last_error = reason.or_else(|| {
             Some(format!(
@@ -318,7 +327,9 @@ impl BankManager {
         }
 
         let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+        let slot = guard
+            .entry(bank)
+            .or_insert_with(|| BankSlot::new(self.dev_mode));
         if run_as_baseline {
             slot.state = BankSessionState::Monitoring;
         }
@@ -358,6 +369,20 @@ fn extract_https_host(url: &str) -> Option<String> {
     }
 }
 
+fn extract_any_http_host(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    let rest = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))?;
+    let host_port = rest.split(['/', '?', '#']).next()?;
+    let host = host_port.split(':').next().unwrap_or("").trim();
+    if host.is_empty() {
+        None
+    } else {
+        Some(host.to_ascii_lowercase())
+    }
+}
+
 fn comment_prefix_for(state: &AppState) -> String {
     state
         .db
@@ -381,6 +406,7 @@ pub async fn bank_open(
     bank_code: String,
     custom_url: Option<String>,
 ) -> Result<BanksDashboardState, String> {
+    let dev_mode = state.dev_mode;
     let bank = parse_bank_code(&bank_code)?;
     let label = bank_window_label(bank);
 
@@ -388,9 +414,13 @@ pub async fn bank_open(
         let _ = existing.show();
         let _ = existing.unminimize();
         let _ = existing.set_focus();
-        let affinity = security::apply_exclude_from_capture(&existing);
+        let affinity = if dev_mode {
+            security::dev_mode_display_affinity()
+        } else {
+            security::apply_exclude_from_capture(&existing)
+        };
         let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(dev_mode));
         slot.window_visible = true;
         slot.stream_safe = affinity;
         return Ok(state.banks.dashboard_state(Some(&app), &state.db));
@@ -408,15 +438,21 @@ pub async fn bank_open(
     };
 
     let allowed_custom_host = if bank == BankCode::Custom {
-        Some(
-            extract_https_host(&target_url)
-                .ok_or_else(|| "Разрешены только корректные HTTPS-адреса банков".to_owned())?,
-        )
+        if dev_mode {
+            Some(extract_any_http_host(&target_url).ok_or_else(|| {
+                "Укажите корректный HTTP/HTTPS-адрес (режим -dev)".to_owned()
+            })?)
+        } else {
+            Some(
+                extract_https_host(&target_url)
+                    .ok_or_else(|| "Разрешены только корректные HTTPS-адреса банков".to_owned())?,
+            )
+        }
     } else {
         None
     };
 
-    if !is_url_allowed(bank, &target_url, allowed_custom_host.as_deref()) {
+    if !dev_mode && !is_url_allowed(bank, &target_url, allowed_custom_host.as_deref()) {
         return Err("Целевой URL не входит в разрешённый список доменов банка".to_owned());
     }
 
@@ -425,14 +461,21 @@ pub async fn bank_open(
     let profile_dir = bank_profile_dir(bank)?;
     let blur_enabled = {
         let guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-        guard.get(&bank).map(|s| s.blur_enabled).unwrap_or(true)
+        guard
+            .get(&bank)
+            .map(|s| s.blur_enabled)
+            .unwrap_or(!dev_mode)
     };
     let prefix = comment_prefix_for(&state);
     let observer_js = build_observer_script(bank, &prefix, blur_enabled);
 
     let nav_state = state.inner().clone();
     let nav_custom_host = allowed_custom_host.clone();
-    let title = format!("DiDonate — {} (Защищённый режим)", find_bank(bank).name);
+    let title = if dev_mode {
+        format!("DiDonate — {} [DEV]", find_bank(bank).name)
+    } else {
+        format!("DiDonate - {} (Защищённый режим)", find_bank(bank).name)
+    };
 
     let window = WebviewWindowBuilder::new(&app, label.as_str(), WebviewUrl::External(parsed_url))
         .title(title)
@@ -442,7 +485,7 @@ pub async fn bank_open(
         .on_navigation(move |nav_url| {
             let url_str = nav_url.as_str();
             let host = nav_url.host_str().unwrap_or("unknown");
-            let allowed = is_url_allowed(bank, url_str, nav_custom_host.as_deref());
+            let allowed = dev_mode || is_url_allowed(bank, url_str, nav_custom_host.as_deref());
             nav_state
                 .network_audit
                 .record(host, &format!("bank:{}", bank.as_str()), allowed);
@@ -467,10 +510,14 @@ pub async fn bank_open(
         .build()
         .map_err(|err| format!("Не удалось открыть окно банка: {err}"))?;
 
-    let affinity = security::apply_exclude_from_capture(&window);
+    let affinity = if dev_mode {
+        security::dev_mode_display_affinity()
+    } else {
+        security::apply_exclude_from_capture(&window)
+    };
     {
         let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+        let slot = guard.entry(bank).or_insert_with(|| BankSlot::new(dev_mode));
         slot.state = BankSessionState::AwaitingLogin;
         slot.window_visible = true;
         slot.stream_safe = affinity;
@@ -532,7 +579,9 @@ pub fn bank_toggle_blur(
     }
 
     let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-    let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+    let slot = guard
+        .entry(bank)
+        .or_insert_with(|| BankSlot::new(state.dev_mode));
     slot.blur_enabled = enabled;
     drop(guard);
     Ok(state.banks.dashboard_state(Some(&app), &state.db))
@@ -569,7 +618,9 @@ pub fn bank_close_and_clear(
     }
 
     let mut guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
-    let slot = guard.entry(bank).or_insert_with(BankSlot::new);
+    let slot = guard
+        .entry(bank)
+        .or_insert_with(|| BankSlot::new(state.dev_mode));
     slot.state = BankSessionState::Disconnected;
     slot.window_visible = false;
     slot.last_error = None;
@@ -673,7 +724,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("didonate-bank-mgr-{}.db", Uuid::new_v4()));
         let key = "55".repeat(32);
         let db = LocalDb::open(&path, &key).unwrap();
-        let manager = BankManager::new(&db);
+        let manager = BankManager::new(&db, false);
         let (sender, _) = broadcast::channel(8);
         let queue = AlertQueue::new(sender, None, None);
 
@@ -740,6 +791,21 @@ mod tests {
         assert_eq!(second_pass.alerts_queued, 0);
         assert_eq!(second_pass.duplicates_skipped, 1);
         assert_eq!(db.list_donations(10).unwrap().len(), 1);
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
+    }
+
+    #[test]
+    fn dev_mode_disables_default_blur() {
+        let path = std::env::temp_dir().join(format!("didonate-bank-dev-{}.db", Uuid::new_v4()));
+        let key = "66".repeat(32);
+        let db = LocalDb::open(&path, &key).unwrap();
+        let manager = BankManager::new(&db, true);
+        let state = manager.dashboard_state(None, &db);
+        assert!(state.banks.iter().all(|bank| !bank.blur_enabled));
 
         drop(db);
         let _ = std::fs::remove_file(&path);

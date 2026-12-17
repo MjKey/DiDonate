@@ -130,7 +130,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
           <p className="mt-4 text-sm text-white/75">
             {mobileMode
               ? "Стример вышел из сети. Номер карты сейчас недоступен."
-              : "Стример сейчас не в сети — загляните во время трансляции."}
+              : "Стример сейчас не в сети - загляните во время трансляции."}
           </p>
           <div className="mt-6 flex flex-col items-center gap-2.5">
             <button
@@ -241,7 +241,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
           <ol className="mb-4 space-y-1 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/65">
             <li>1. Нажмите «Скопировать номер карты» и вставьте в приложении банка.</li>
             <li>2. Вернитесь сюда, скопируйте комментарий и вставьте в поле сообщения.</li>
-            <li>3. Отправьте перевод — никаких комиссий сервиса!</li>
+            <li>3. Отправьте перевод - никаких комиссий сервиса!</li>
           </ol>
 
           <button
@@ -425,7 +425,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
 
           <div className="rounded-2xl border border-[#ff9a76]/25 bg-[#ff9a76]/10 p-3.5 text-xs leading-relaxed text-[#ffd7c4]">
             Совет: если у вас есть карта того же банка ({activeMethod?.short_name}), переводите с
-            неё — внутри одного банка комментарий доходит на 100%. При переводе по номеру карты из
+            неё - внутри одного банка комментарий доходит на 100%. При переводе по номеру карты из
             другого банка многие банки технически не передают текст сообщения.
           </div>
         </section>
@@ -434,7 +434,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
           <div>
             <h2 className="text-base font-bold text-white">Оплата с телефона по QR</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-white/65">
-              Отсканируйте камерой телефона — откроется экран с готовыми кнопками копирования карты
+              Отсканируйте камерой телефона - откроется экран с готовыми кнопками копирования карты
               и комментария. Ник и текст остаются в браузере и не отправляются на сервер.
             </p>
           </div>

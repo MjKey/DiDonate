@@ -240,7 +240,7 @@ pub fn export_stream_labels(db: &LocalDb) -> Result<Vec<String>, String> {
     let stats = db.stats_summary()?;
     let recent = db.list_donations(5)?;
 
-    let last_donor = stats.last_donor.as_deref().unwrap_or("—");
+    let last_donor = stats.last_donor.as_deref().unwrap_or("-");
     let last_amount = stats
         .last_amount_minor
         .map(|a| format_minor(a, &stats.last_currency))
@@ -248,8 +248,8 @@ pub fn export_stream_labels(db: &LocalDb) -> Result<Vec<String>, String> {
     let top_donor = stats
         .top_donors
         .first()
-        .map(|t| format!("{} — {}", t.donor_name, format_minor(t.total_minor, "RUB")))
-        .unwrap_or_else(|| "—".to_owned());
+        .map(|t| format!("{} - {}", t.donor_name, format_minor(t.total_minor, "RUB")))
+        .unwrap_or_else(|| "-".to_owned());
     let session_total = format_minor(stats.total_amount_minor, "RUB");
     let recent_line = recent
         .iter()
@@ -429,7 +429,7 @@ pub fn media_import_base64(
         .decode(payload.trim())
         .map_err(|err| format!("Ошибка декодирования файла: {err}"))?;
     if bytes.len() > 20 * 1024 * 1024 {
-        return Err("Максимальный размер медиафайла — 20 МБ".to_owned());
+        return Err("Максимальный размер медиафайла - 20 МБ".to_owned());
     }
     let path = media_dir()?.join(&clean_name);
     std::fs::write(&path, bytes).map_err(|err| err.to_string())?;

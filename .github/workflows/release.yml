@@ -1,4 +1,4 @@
-name: Release — Windows Desktop Installer (Tauri v2)
+name: Release - Windows Desktop Installer (Tauri v2)
 
 on:
   push:

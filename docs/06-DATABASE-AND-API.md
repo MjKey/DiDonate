@@ -1,6 +1,6 @@
-# 06 — Схемы баз данных и контракты API
+# 06 - Схемы баз данных и контракты API
 
-## 1. База данных сервера (`apps/api` — PostgreSQL)
+## 1. База данных сервера (`apps/api` - PostgreSQL)
 
 На сервере хранятся **только** профили стримеров, настройки публичных страниц и номера карт для показа донатерам.
 
@@ -12,14 +12,14 @@
    - `twitch_login` (`TEXT NOT NULL`)
    - `display_name` (`TEXT NOT NULL`)
    - `avatar_url` (`TEXT`)
-   - `slug` (`TEXT UNIQUE NOT NULL` — используется в `/u/<slug>`)
+   - `slug` (`TEXT UNIQUE NOT NULL` - используется в `/u/<slug>`)
    - `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
    - `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
 
 2. **`oauth_accounts`** (задел под мульти-платформы: YouTube, VK Play Live, Kick)
    - `id` (`UUID PRIMARY KEY`)
    - `user_id` (`UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`)
-   - `provider` (`TEXT NOT NULL` — `'twitch'`, ...)
+   - `provider` (`TEXT NOT NULL` - `'twitch'`, ...)
    - `provider_user_id` (`TEXT NOT NULL`)
    - `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
    - `UNIQUE(provider, provider_user_id)`
@@ -27,8 +27,8 @@
 3. **`sessions`**
    - `id` (`UUID PRIMARY KEY`)
    - `user_id` (`UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`)
-   - `token_hash` (`BYTEA UNIQUE NOT NULL` — SHA-256 от случайного токена)
-   - `client_kind` (`TEXT NOT NULL` — `'web'` | `'desktop'`)
+   - `token_hash` (`BYTEA UNIQUE NOT NULL` - SHA-256 от случайного токена)
+   - `client_kind` (`TEXT NOT NULL` - `'web'` | `'desktop'`)
    - `expires_at` (`TIMESTAMPTZ NOT NULL`)
    - `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
 
@@ -36,7 +36,7 @@
    - `user_id` (`UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE`)
    - `title` (`TEXT NOT NULL`)
    - `description` (`TEXT NOT NULL DEFAULT ''`)
-   - `theme_json` (`JSONB NOT NULL` — цвета, фон, пресет темы)
+   - `theme_json` (`JSONB NOT NULL` - цвета, фон, пресет темы)
    - `comment_prefix` (`TEXT NOT NULL DEFAULT 'Благотворительный донат [Подарок]'`)
    - `max_nick_len` (`SMALLINT NOT NULL DEFAULT 32`)
    - `max_msg_len` (`SMALLINT NOT NULL DEFAULT 150`)
@@ -46,10 +46,10 @@
 5. **`payment_methods`**
    - `id` (`UUID PRIMARY KEY`)
    - `user_id` (`UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`)
-   - `bank_code` (`TEXT NOT NULL` — код из `donate-core`, например `'tbank'`, `'sber'`, `'custom'`)
-   - `custom_bank_name` (`TEXT` — если `bank_code = 'custom'`)
-   - `card_number` (`TEXT NOT NULL` — только 16–19 цифр, валидация Луна)
-   - `recipient_name` (`TEXT` — опционально, Имя Фамилия / Имя Ф. для уточнения)
+   - `bank_code` (`TEXT NOT NULL` - код из `donate-core`, например `'tbank'`, `'sber'`, `'custom'`)
+   - `custom_bank_name` (`TEXT` - если `bank_code = 'custom'`)
+   - `card_number` (`TEXT NOT NULL` - только 16–19 цифр, валидация Луна)
+   - `recipient_name` (`TEXT` - опционально, Имя Фамилия / Имя Ф. для уточнения)
    - `is_enabled` (`BOOLEAN NOT NULL DEFAULT true`)
    - `sort_order` (`INTEGER NOT NULL DEFAULT 0`)
    - `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
@@ -58,33 +58,33 @@
 6. **`audit_logs`**
    - `id` (`BIGSERIAL PRIMARY KEY`)
    - `user_id` (`UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`)
-   - `action` (`TEXT NOT NULL` — `'payment_method.create'`, `'payment_method.update'`, `'payment_method.delete'`, `'session.revoke_all'`)
-   - `meta_json` (`JSONB NOT NULL` — без полных номеров карт, только маска `****1234` и `bank_code`)
+   - `action` (`TEXT NOT NULL` - `'payment_method.create'`, `'payment_method.update'`, `'payment_method.delete'`, `'session.revoke_all'`)
+   - `meta_json` (`JSONB NOT NULL` - без полных номеров карт, только маска `****1234` и `bank_code`)
    - `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
 
 ---
 
-## 2. Локальная база данных десктопа (`apps/desktop` — SQLite + SQLCipher)
+## 2. Локальная база данных десктопа (`apps/desktop` - SQLite + SQLCipher)
 
 Хранится только на ПК стримера в `%LOCALAPPDATA%\DiDonate\data\didonate.db` (шифрование AES-256).
 
 ### Таблицы
 
 1. **`donations`**
-   - `id` (`TEXT PRIMARY KEY` — UUIDv7)
+   - `id` (`TEXT PRIMARY KEY` - UUIDv7)
    - `dedup_key` (`TEXT UNIQUE NOT NULL`)
    - `bank_code` (`TEXT NOT NULL`)
    - `external_tx_id` (`TEXT`)
-   - `amount_minor` (`INTEGER NOT NULL` — сумма в копейках/центах, исключает ошибки float)
+   - `amount_minor` (`INTEGER NOT NULL` - сумма в копейках/центах, исключает ошибки float)
    - `currency` (`TEXT NOT NULL DEFAULT 'RUB'`)
    - `donor_name` (`TEXT`)
    - `message` (`TEXT`)
    - `raw_comment` (`TEXT NOT NULL DEFAULT ''`)
    - `is_anonymous` (`INTEGER NOT NULL DEFAULT 0`)
    - `is_test` (`INTEGER NOT NULL DEFAULT 0`)
-   - `moderation_status` (`TEXT NOT NULL DEFAULT 'approved'` — `'pending'` | `'approved'` | `'text_hidden'` | `'rejected'`)
-   - `alert_status` (`TEXT NOT NULL DEFAULT 'queued'` — `'queued'` | `'played'` | `'skipped'`)
-   - `received_at` (`TEXT NOT NULL` — ISO-8601 UTC)
+   - `moderation_status` (`TEXT NOT NULL DEFAULT 'approved'` - `'pending'` | `'approved'` | `'text_hidden'` | `'rejected'`)
+   - `alert_status` (`TEXT NOT NULL DEFAULT 'queued'` - `'queued'` | `'played'` | `'skipped'`)
+   - `received_at` (`TEXT NOT NULL` - ISO-8601 UTC)
    - `created_at` (`TEXT NOT NULL`)
 
 2. **`seen_transactions`**
@@ -95,7 +95,7 @@
 
 3. **`widgets`**
    - `id` (`TEXT PRIMARY KEY`)
-   - `widget_type` (`TEXT NOT NULL` — `'alert_box'` | `'goal'` | `'stats'` | `'ticker'`)
+   - `widget_type` (`TEXT NOT NULL` - `'alert_box'` | `'goal'` | `'stats'` | `'ticker'`)
    - `name` (`TEXT NOT NULL`)
    - `config_json` (`TEXT NOT NULL`)
    - `is_enabled` (`INTEGER NOT NULL DEFAULT 1`)
@@ -105,9 +105,9 @@
    - `id` (`TEXT PRIMARY KEY`)
    - `widget_id` (`TEXT NOT NULL REFERENCES widgets(id) ON DELETE CASCADE`)
    - `priority` (`INTEGER NOT NULL`)
-   - `condition_type` (`TEXT NOT NULL` — `'default'` | `'exact_amount'` | `'min_amount'` | `'amount_range'` | `'bank'` | `'first_of_stream'`)
+   - `condition_type` (`TEXT NOT NULL` - `'default'` | `'exact_amount'` | `'min_amount'` | `'amount_range'` | `'bank'` | `'first_of_stream'`)
    - `condition_value_json` (`TEXT NOT NULL`)
-   - `config_json` (`TEXT NOT NULL` — медиа, звук, длительность, раскладка, CSS, TTS-настройки)
+   - `config_json` (`TEXT NOT NULL` - медиа, звук, длительность, раскладка, CSS, TTS-настройки)
    - `is_enabled` (`INTEGER NOT NULL DEFAULT 1`)
 
 5. **`donation_goals`**
@@ -124,17 +124,17 @@
 
 6. **`integrations`**
    - `id` (`TEXT PRIMARY KEY`)
-   - `provider` (`TEXT NOT NULL` — `'donationalerts'` | `'webhook'` | `'twitch_chat'`)
+   - `provider` (`TEXT NOT NULL` - `'donationalerts'` | `'webhook'` | `'twitch_chat'`)
    - `is_enabled` (`INTEGER NOT NULL DEFAULT 0`)
-   - `config_json` (`TEXT NOT NULL` — URL, шаблоны, опции; **без секретов!**)
-   - `secret_ref` (`TEXT` — идентификатор записи в Windows Credential Manager)
+   - `config_json` (`TEXT NOT NULL` - URL, шаблоны, опции; **без секретов!**)
+   - `secret_ref` (`TEXT` - идентификатор записи в Windows Credential Manager)
    - `updated_at` (`TEXT NOT NULL`)
 
 7. **`forward_deliveries`**
    - `id` (`TEXT PRIMARY KEY`)
    - `donation_id` (`TEXT NOT NULL REFERENCES donations(id) ON DELETE CASCADE`)
    - `integration_id` (`TEXT NOT NULL REFERENCES integrations(id) ON DELETE CASCADE`)
-   - `status` (`TEXT NOT NULL` — `'pending'` | `'delivered'` | `'failed'`)
+   - `status` (`TEXT NOT NULL` - `'pending'` | `'delivered'` | `'failed'`)
    - `attempts` (`INTEGER NOT NULL DEFAULT 0`)
    - `last_error` (`TEXT`)
    - `next_retry_at` (`TEXT`)
@@ -142,9 +142,9 @@
 
 8. **`moderation_rules`**
    - `id` (`TEXT PRIMARY KEY`)
-   - `rule_type` (`TEXT NOT NULL` — `'stop_word'` | `'blocked_nick'`)
+   - `rule_type` (`TEXT NOT NULL` - `'stop_word'` | `'blocked_nick'`)
    - `pattern` (`TEXT NOT NULL`)
-   - `action` (`TEXT NOT NULL` — `'mask'` | `'hide_message'` | `'reject'`)
+   - `action` (`TEXT NOT NULL` - `'mask'` | `'hide_message'` | `'reject'`)
    - `is_enabled` (`INTEGER NOT NULL DEFAULT 1`)
 
 ---
@@ -207,6 +207,6 @@
 ```
 
 Другие типы событий:
-- `alert:skip` — прервать текущий воспроизводимый алерт;
-- `goal:update` — обновить прогресс-бар цели сбора;
-- `stats:update` — обновить виджеты последнего/топового донатера и бегущую строку.
+- `alert:skip` - прервать текущий воспроизводимый алерт;
+- `goal:update` - обновить прогресс-бар цели сбора;
+- `stats:update` - обновить виджеты последнего/топового донатера и бегущую строку.

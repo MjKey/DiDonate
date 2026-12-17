@@ -28,11 +28,11 @@ export async function generateMetadata({
   const data = await fetchPublicPage(slug);
   if (!data) {
     return {
-      title: "Страница не найдена — DiDonate",
+      title: "Страница не найдена - DiDonate",
     };
   }
   return {
-    title: `${data.page.title} — DiDonate`,
+    title: `${data.page.title} - DiDonate`,
     description:
       data.page.description ||
       `Поддержать ${data.streamer.display_name} напрямую на карту без комиссий.`,

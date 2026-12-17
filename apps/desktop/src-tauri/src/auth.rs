@@ -88,7 +88,7 @@ async fn callback_handler(
 
     Html(
         "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\">\
-         <title>DiDonate — вход</title></head>\
+         <title>DiDonate - вход</title></head>\
          <body style=\"font-family:Segoe UI,system-ui,sans-serif;background:#0b0f17;color:#e6edf7;\
          display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0\">\
          <div style=\"max-width:460px;padding:28px;border:1px solid #1f293d;border-radius:16px;\

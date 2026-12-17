@@ -1,4 +1,4 @@
-# apps/web — Веб-фронтенд (Next.js)
+# apps/web - Веб-фронтенд (Next.js)
 
 Веб-приложение DiDonate на стеке **Next.js (App Router) + TypeScript + Tailwind CSS**.
 

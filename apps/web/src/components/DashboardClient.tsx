@@ -606,7 +606,7 @@ export function DashboardClient() {
             </div>
 
             <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-relaxed text-white/65">
-              Указывайте только номер карты — срок действия и CVV-код не нужны. Для донатов удобно
+              Указывайте только номер карты - срок действия и CVV-код не нужны. Для донатов удобно
               использовать отдельную дебетовую карту.
             </div>
 
@@ -873,7 +873,7 @@ export function DashboardClient() {
                   {me.payment_methods.length > 0 && (
                     <span className="text-xs text-white/60">
                       {storageModeState?.can_switch_to_app_only
-                        ? "Приложение подключено — карты можно перенести на ПК."
+                        ? "Приложение подключено - карты можно перенести на ПК."
                         : storageModeState?.app_online
                           ? "Нажмите «Синхронизировать» в приложении и повторите."
                           : "Чтобы перенести карты, запустите приложение DiDonate на ПК."}

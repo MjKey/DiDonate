@@ -19,7 +19,7 @@ impl Default for DonationAlertsConfig {
     fn default() -> Self {
         Self {
             api_base_url: "https://www.donationalerts.com".to_owned(),
-            header_template: "{donor} — {amount} {currency}".to_owned(),
+            header_template: "{donor} - {amount} {currency}".to_owned(),
             image_url: None,
             sound_url: None,
         }

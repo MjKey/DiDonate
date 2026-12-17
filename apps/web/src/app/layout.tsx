@@ -3,7 +3,7 @@ import { InteractiveWallpaper } from "@/components/InteractiveWallpaper";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DiDonate — Прямые донаты по номеру карты без комиссий",
+  title: "DiDonate - Прямые донаты по номеру карты без комиссий",
   description:
     "Платформа и приложение для стримеров: прямые переводы сразу на карту, приватный QR-код, алерты в OBS и отправка уведомлений в DonationAlerts.",
 };

@@ -1,4 +1,4 @@
-# apps/api — Серверный API (Rust)
+# apps/api - Серверный API (Rust)
 
 Backend-сервис платформы DiDonate на стеке **Rust (`axum` + `tokio` + `sqlx` + PostgreSQL)**.
 

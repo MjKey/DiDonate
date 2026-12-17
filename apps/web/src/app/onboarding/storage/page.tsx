@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { StorageModeChooser } from "@/components/StorageModeChooser";
 
 export const metadata: Metadata = {
-  title: "Выбор режима хранения карт — DiDonate",
+  title: "Выбор режима хранения карт - DiDonate",
 };
 
 export default function StorageOnboardingPage() {

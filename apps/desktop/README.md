@@ -1,4 +1,4 @@
-# apps/desktop — Десктопное приложение стримера (Rust + Tauri v2)
+# apps/desktop - Десктопное приложение стримера (Rust + Tauri v2)
 
 Настольный клиент для стримеров на базе **Rust (`Tauri v2` + `WebView2` + `axum` + `SQLCipher`)** и UI на **React + TypeScript**.
 

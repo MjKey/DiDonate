@@ -1,4 +1,4 @@
-name: CI — Test, Build & Artifacts
+name: CI - Test, Build & Artifacts
 
 on:
   push:

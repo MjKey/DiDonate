@@ -67,7 +67,7 @@ pub fn format_da_custom_alert_header(donation: &NormalizedDonation) -> String {
         .filter(|s| !s.is_empty())
         .unwrap_or("Аноним");
     format!(
-        "{donor} — {} {}",
+        "{donor} - {} {}",
         format_amount_minor(donation.amount_minor),
         donation.currency
     )
@@ -102,14 +102,14 @@ mod tests {
     #[test]
     fn formats_da_header_for_named_and_anonymous_donations() {
         let named = sample_donation();
-        assert_eq!(format_da_custom_alert_header(&named), "MjKey — 500 RUB");
+        assert_eq!(format_da_custom_alert_header(&named), "MjKey - 500 RUB");
 
         let anon = NormalizedDonation {
             donor_name: None,
             amount_minor: 12_345,
             ..named
         };
-        assert_eq!(format_da_custom_alert_header(&anon), "Аноним — 123.45 RUB");
+        assert_eq!(format_da_custom_alert_header(&anon), "Аноним - 123.45 RUB");
     }
 
     #[test]

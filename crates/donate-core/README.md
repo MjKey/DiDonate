@@ -1,4 +1,4 @@
-# crates/donate-core — Общее ядро домена (Rust)
+# crates/donate-core - Общее ядро домена (Rust)
 
 Общая чистая Rust-библиотека (без привязки к БД и WebView), переиспользуемая как в серверном `apps/api`, так и в десктопном `apps/desktop`.
 

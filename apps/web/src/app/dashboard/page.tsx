@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "Личный кабинет — DiDonate",
+  title: "Личный кабинет - DiDonate",
 };
 
 export default function DashboardPage() {
