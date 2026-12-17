@@ -28,8 +28,6 @@ struct PublicPageRow {
     description: String,
     theme_json: Value,
     comment_prefix: String,
-    min_amount_hint: Option<i32>,
-    preset_amounts_json: Value,
     max_nick_len: i16,
     max_msg_len: i16,
     card_storage_mode: Option<String>,
@@ -58,8 +56,6 @@ pub struct PublicPageSettingsDto {
     pub description: String,
     pub theme_json: Value,
     pub comment_prefix: String,
-    pub min_amount_hint: Option<i32>,
-    pub preset_amounts_json: Value,
     pub max_nick_len: i16,
     pub max_msg_len: i16,
 }
@@ -111,8 +107,8 @@ pub async fn get_public_page(
 
     let row: Option<PublicPageRow> = sqlx::query_as(
         "SELECT u.id AS user_id, u.twitch_login, u.display_name, u.avatar_url, u.slug, \
-         p.title, p.description, p.theme_json, p.comment_prefix, p.min_amount_hint, \
-         p.preset_amounts_json, p.max_nick_len, p.max_msg_len, u.card_storage_mode \
+         p.title, p.description, p.theme_json, p.comment_prefix, p.max_nick_len, \
+         p.max_msg_len, u.card_storage_mode \
          FROM users u \
          JOIN donation_pages p ON p.user_id = u.id \
          WHERE LOWER(u.slug) = $1 AND p.is_published = true \
@@ -212,8 +208,6 @@ pub async fn get_public_page(
             description: page_row.description,
             theme_json: page_row.theme_json,
             comment_prefix: page_row.comment_prefix,
-            min_amount_hint: page_row.min_amount_hint,
-            preset_amounts_json: page_row.preset_amounts_json,
             max_nick_len: page_row.max_nick_len,
             max_msg_len: page_row.max_msg_len,
         },

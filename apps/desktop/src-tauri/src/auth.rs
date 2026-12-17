@@ -62,7 +62,10 @@ pub fn is_session_expired(session: &Session) -> bool {
     }
 }
 
-async fn callback_handler(State(slot): State<CallbackSlot>, Query(query): Query<CallbackQuery>) -> Html<&'static str> {
+async fn callback_handler(
+    State(slot): State<CallbackSlot>,
+    Query(query): Query<CallbackQuery>,
+) -> Html<&'static str> {
     let outcome = if let Some(error) = query.error {
         Err(if error == "denied" {
             "Доступ через Twitch отклонён".to_owned()
@@ -102,18 +105,13 @@ pub async fn login_via_browser(api: &ApiClient) -> Result<Session, String> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .map_err(|err| format!("Не удалось запустить локальный сервер входа: {err}"))?;
-    let port = listener
-        .local_addr()
-        .map_err(|err| err.to_string())?
-        .port();
+    let port = listener.local_addr().map_err(|err| err.to_string())?.port();
     let redirect_uri = format!("http://127.0.0.1:{port}/callback");
     let auth_url = api.auth_url(&redirect_uri).map_err(|err| err.message)?;
 
     let slot: CallbackSlot = Arc::new(Mutex::new(None));
     let (tx, rx) = oneshot::channel();
-    *slot
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(tx);
+    *slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(tx);
 
     let app = Router::new()
         .route("/callback", get(callback_handler))

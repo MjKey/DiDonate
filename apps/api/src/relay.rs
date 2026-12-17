@@ -233,6 +233,11 @@ impl RelayStore {
         }
     }
 
+    /// Removes the user's connection and snapshot (used when the account is deleted).
+    pub fn disconnect_user(&self, user_id: Uuid) {
+        self.lock().remove(&user_id);
+    }
+
     pub fn get_snapshot(&self, user_id: Uuid) -> Option<Vec<RelayCard>> {
         self.get_snapshot_at(user_id, Instant::now())
     }
@@ -464,6 +469,20 @@ mod tests {
             ..sample_input("2202 2012 3456 7895", 0)
         };
         assert!(validate_cards(vec![custom]).is_err());
+    }
+
+    #[test]
+    fn disconnect_user_drops_snapshot_and_connection() {
+        let store = RelayStore::default();
+        let user_id = Uuid::new_v4();
+        let (tx, _rx) = watch::channel(false);
+        let conn = store.register(user_id, tx);
+        let cards = validate_cards(vec![sample_input("2202 2012 3456 7895", 0)]).unwrap();
+        assert!(store.update_snapshot(user_id, conn, cards));
+        assert!(store.get_snapshot(user_id).is_some());
+        store.disconnect_user(user_id);
+        assert!(store.get_snapshot(user_id).is_none());
+        assert!(!store.heartbeat(user_id, conn));
     }
 
     #[test]

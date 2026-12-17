@@ -249,11 +249,8 @@ async fn sync_profile_work(state: &AppState) -> Result<(), ApiCallError> {
     let mut new_warning: Option<String> = None;
 
     if mode.as_deref() == Some("server") {
-        let remote_cards: Vec<CachedCard> = me
-            .payment_methods
-            .iter()
-            .map(CachedCard::from)
-            .collect();
+        let remote_cards: Vec<CachedCard> =
+            me.payment_methods.iter().map(CachedCard::from).collect();
         let fingerprint = cards_fingerprint(&remote_cards).map_err(ApiCallError::local)?;
         if let Some(previous) = &existing_fp {
             if previous != &fingerprint {
@@ -326,9 +323,7 @@ pub fn auth_get_status(state: State<'_, AppState>) -> Result<AccountState, Strin
 }
 
 #[tauri::command]
-pub async fn sync_profile_from_server(
-    state: State<'_, AppState>,
-) -> Result<AccountState, String> {
+pub async fn sync_profile_from_server(state: State<'_, AppState>) -> Result<AccountState, String> {
     let state = state.inner();
     match sync_profile_inner(state).await {
         Ok(()) => Ok(account_state(state)),
@@ -357,11 +352,8 @@ pub async fn verify_cards_fingerprint(
             handle_api_auth_failure(state, &err);
             err.message
         })?;
-        let remote_cards: Vec<CachedCard> = me
-            .payment_methods
-            .iter()
-            .map(CachedCard::from)
-            .collect();
+        let remote_cards: Vec<CachedCard> =
+            me.payment_methods.iter().map(CachedCard::from).collect();
         let remote_fingerprint = cards_fingerprint(&remote_cards)?;
         let matches = local_fingerprint == remote_fingerprint;
         let warning = if matches {
@@ -390,7 +382,10 @@ pub async fn verify_cards_fingerprint(
     }
 
     let stored: Option<String> = state.db.get_cache(CACHE_FINGERPRINT)?;
-    let matches = stored.as_deref().map(|fp| fp == local_fingerprint).unwrap_or(true);
+    let matches = stored
+        .as_deref()
+        .map(|fp| fp == local_fingerprint)
+        .unwrap_or(true);
     if stored.is_none() {
         state.db.set_cache(CACHE_FINGERPRINT, &local_fingerprint)?;
     }
@@ -417,20 +412,12 @@ pub fn create_local_card(
 ) -> Result<AccountState, String> {
     let state = state.inner();
     require_app_only(state)?;
-    let (bank_code, custom_bank_name, card_number, recipient_name) =
-        validate_local_card(&input)?;
+    let (bank_code, custom_bank_name, card_number, recipient_name) = validate_local_card(&input)?;
     let mut cards = state.db.load_cards()?;
     if cards.len() >= MAX_CARDS {
-        return Err(format!(
-            "Максимум {MAX_CARDS} карт в одном профиле"
-        ));
+        return Err(format!("Максимум {MAX_CARDS} карт в одном профиле"));
     }
-    let next_order = cards
-        .iter()
-        .map(|card| card.sort_order)
-        .max()
-        .unwrap_or(-1)
-        + 1;
+    let next_order = cards.iter().map(|card| card.sort_order).max().unwrap_or(-1) + 1;
     cards.push(CachedCard {
         id: Uuid::new_v4(),
         bank_code,
@@ -463,10 +450,7 @@ pub fn set_local_card_enabled(
 }
 
 #[tauri::command]
-pub fn delete_local_card(
-    state: State<'_, AppState>,
-    id: Uuid,
-) -> Result<AccountState, String> {
+pub fn delete_local_card(state: State<'_, AppState>, id: Uuid) -> Result<AccountState, String> {
     let state = state.inner();
     require_app_only(state)?;
     let mut cards = state.db.load_cards()?;
@@ -491,9 +475,7 @@ pub fn set_publish_enabled(
 }
 
 #[tauri::command]
-pub async fn switch_to_app_only(
-    state: State<'_, AppState>,
-) -> Result<AccountState, String> {
+pub async fn switch_to_app_only(state: State<'_, AppState>) -> Result<AccountState, String> {
     let state = state.inner();
     match current_mode(state).as_deref() {
         Some("app_only") => return Ok(account_state(state)),
@@ -553,9 +535,7 @@ pub async fn switch_to_app_only(
 }
 
 #[tauri::command]
-pub async fn import_cards_to_server(
-    state: State<'_, AppState>,
-) -> Result<AccountState, String> {
+pub async fn import_cards_to_server(state: State<'_, AppState>) -> Result<AccountState, String> {
     let state = state.inner();
     match current_mode(state).as_deref() {
         Some("app_only") => {}

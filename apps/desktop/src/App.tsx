@@ -43,8 +43,6 @@ interface ApiPage {
   description: string;
   theme_json: unknown;
   comment_prefix: string;
-  min_amount_hint: number | null;
-  preset_amounts_json: unknown;
   max_nick_len: number;
   max_msg_len: number;
   is_published: boolean;

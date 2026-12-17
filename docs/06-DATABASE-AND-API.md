@@ -38,8 +38,6 @@
    - `description` (`TEXT NOT NULL DEFAULT ''`)
    - `theme_json` (`JSONB NOT NULL` — цвета, фон, пресет темы)
    - `comment_prefix` (`TEXT NOT NULL DEFAULT 'Благотворительный донат [Подарок]'`)
-   - `min_amount_hint` (`INTEGER`)
-   - `preset_amounts_json` (`JSONB NOT NULL DEFAULT '[100, 300, 500, 1000]'`)
    - `max_nick_len` (`SMALLINT NOT NULL DEFAULT 32`)
    - `max_msg_len` (`SMALLINT NOT NULL DEFAULT 150`)
    - `is_published` (`BOOLEAN NOT NULL DEFAULT true`)
@@ -166,9 +164,10 @@
 | `GET /api/v1/relay/ws` | Desktop Bearer | WebSocket relay снимка реквизитов (хранится только в RAM) |
 | `POST /api/v1/auth/logout` | Auth | Завершение текущей сессии |
 | `GET /api/v1/me` | Auth | Данные профиля, настройки страницы и список карт |
+| `DELETE /api/v1/me` | Auth | Полное удаление аккаунта и связанных данных (каскадно, с очисткой cookie и отключением relay) |
 | `GET /api/v1/me/storage-mode` | Auth | Текущий режим хранения карт и статус подключения приложения |
 | `PUT /api/v1/me/storage-mode` | Auth | Смена режима хранения карт (A → B требует подтверждения из приложения) |
-| `PUT /api/v1/me/page` | Auth | Обновление `slug`, описания, темы, префикса и пресетов |
+| `PUT /api/v1/me/page` | Auth | Обновление `slug`, описания, темы, префикса комментария и лимитов |
 | `POST /api/v1/me/payment-methods` | Auth | Добавление карты (с проверкой Луна и записью в `audit_logs`) |
 | `POST /api/v1/me/payment-methods/import` | Desktop Bearer | Импорт карт из приложения при переходе B → A |
 | `PATCH /api/v1/me/payment-methods/:id` | Auth | Редактирование, включение/отключение, порядок |

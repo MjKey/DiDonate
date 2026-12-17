@@ -22,7 +22,7 @@ use integrations::NormalizedDonation;
 use local_db::{LocalDb, CACHE_PUBLISH_ENABLED, CACHE_STORAGE_MODE};
 use relay_client::RelayRuntime;
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 
 #[derive(Debug, Serialize)]
 struct AppInfo {

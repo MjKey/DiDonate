@@ -21,8 +21,6 @@ pub struct ApiPage {
     pub description: String,
     pub theme_json: Value,
     pub comment_prefix: String,
-    pub min_amount_hint: Option<i32>,
-    pub preset_amounts_json: Value,
     pub max_nick_len: i16,
     pub max_msg_len: i16,
     pub is_published: bool,
@@ -189,7 +187,10 @@ impl ApiClient {
         })
     }
 
-    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, ApiCallError> {
+    async fn send(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, ApiCallError> {
         request
             .send()
             .await
@@ -218,10 +219,7 @@ impl ApiClient {
         Self::parse_response(response).await
     }
 
-    pub async fn get_storage_mode(
-        &self,
-        token: &str,
-    ) -> Result<StorageModeResponse, ApiCallError> {
+    pub async fn get_storage_mode(&self, token: &str) -> Result<StorageModeResponse, ApiCallError> {
         let response = self
             .send(
                 self.http

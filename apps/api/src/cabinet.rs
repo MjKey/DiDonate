@@ -38,8 +38,6 @@ pub struct DonationPageDto {
     pub description: String,
     pub theme_json: Value,
     pub comment_prefix: String,
-    pub min_amount_hint: Option<i32>,
-    pub preset_amounts_json: Value,
     pub max_nick_len: i16,
     pub max_msg_len: i16,
     pub is_published: bool,
@@ -135,8 +133,6 @@ pub struct UpdatePageRequest {
     pub description: String,
     pub theme_json: Value,
     pub comment_prefix: String,
-    pub min_amount_hint: Option<i32>,
-    pub preset_amounts: Vec<i32>,
     pub max_nick_len: i16,
     pub max_msg_len: i16,
     pub is_published: bool,
@@ -201,8 +197,8 @@ async fn load_me_data(state: &AppState, user_id: Uuid) -> Result<MeResponse, Api
     .map_err(|_| ApiError::Internal)?;
 
     let page: DonationPageDto = sqlx::query_as(
-        "SELECT title, description, theme_json, comment_prefix, min_amount_hint, \
-         preset_amounts_json, max_nick_len, max_msg_len, is_published, updated_at \
+        "SELECT title, description, theme_json, comment_prefix, \
+         max_nick_len, max_msg_len, is_published, updated_at \
          FROM donation_pages WHERE user_id = $1",
     )
     .bind(user_id)
@@ -286,23 +282,6 @@ pub async fn update_page(
         ));
     }
 
-    if let Some(min_amt) = body.min_amount_hint {
-        if !(1..=1_000_000).contains(&min_amt) {
-            return Err(ApiError::bad_request(
-                "invalid_min_amount",
-                "Подсказка мин. суммы должна быть от 1 до 1 000 000",
-            ));
-        }
-    }
-
-    let presets: Vec<i32> = body
-        .preset_amounts
-        .into_iter()
-        .filter(|&v| (10..=1_000_000).contains(&v))
-        .take(6)
-        .collect();
-    let presets_json = serde_json::to_value(&presets).map_err(|_| ApiError::Internal)?;
-
     let mut tx = state.db.begin().await.map_err(|_| ApiError::Internal)?;
 
     let slug_res = sqlx::query("UPDATE users SET slug = $2, updated_at = now() WHERE id = $1")
@@ -326,8 +305,7 @@ pub async fn update_page(
     sqlx::query(
         "UPDATE donation_pages SET \
          title = $2, description = $3, theme_json = $4, comment_prefix = $5, \
-         min_amount_hint = $6, preset_amounts_json = $7, max_nick_len = $8, \
-         max_msg_len = $9, is_published = $10, updated_at = now() \
+         max_nick_len = $6, max_msg_len = $7, is_published = $8, updated_at = now() \
          WHERE user_id = $1",
     )
     .bind(auth.user_id)
@@ -335,8 +313,6 @@ pub async fn update_page(
     .bind(description)
     .bind(&body.theme_json)
     .bind(prefix)
-    .bind(body.min_amount_hint)
-    .bind(presets_json)
     .bind(body.max_nick_len)
     .bind(body.max_msg_len)
     .bind(body.is_published)

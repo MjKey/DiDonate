@@ -23,7 +23,6 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
   const [selectedMethodId, setSelectedMethodId] = useState<string>(methods[0]?.id ?? "");
   const [nickname, setNickname] = useState<string>("");
   const [message, setMessage] = useState<string>("");
-  const [amountHint, setAmountHint] = useState<string>("");
   const [mobileMode, setMobileMode] = useState<boolean>(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copiedCard, setCopiedCard] = useState<boolean>(false);
@@ -41,7 +40,6 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       }
       if (parsed.nick) setNickname(parsed.nick);
       if (parsed.msg) setMessage(parsed.msg);
-      if (parsed.amount) setAmountHint(parsed.amount);
     }
   }, [methods]);
 
@@ -69,10 +67,9 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       bankId: activeMethod?.id ?? activeMethod?.bank_code,
       nick: nickname,
       msg: message,
-      amount: amountHint,
     });
     return `${origin}/u/${streamer.slug}${hash}`;
-  }, [activeMethod, nickname, message, amountHint, streamer.slug]);
+  }, [activeMethod, nickname, message, streamer.slug]);
 
   useEffect(() => {
     if (!activeMethod) return;
@@ -207,12 +204,6 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             </span>
           </div>
 
-          {amountHint && (
-            <div className="mb-4 rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-2.5 text-center text-sm text-violet-200">
-              Ориентир суммы: <strong>{amountHint} ₽</strong>
-            </div>
-          )}
-
           <div className="mb-4 rounded-2xl border border-slate-800 bg-slate-950 p-4">
             <div className="text-xs text-slate-400">Номер карты для перевода</div>
             <div className="mt-1 font-mono text-xl font-bold tracking-wider text-white">
@@ -264,10 +255,6 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       </main>
     );
   }
-
-  const presetAmounts = Array.isArray(page.preset_amounts_json)
-    ? page.preset_amounts_json
-    : [100, 300, 500, 1000];
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10">
@@ -334,48 +321,17 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1.5 block text-xs text-slate-400">Ваш никнейм (необязательно)</span>
-              <input
-                type="text"
-                maxLength={page.max_nick_len || 32}
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="Аноним"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </label>
-
-            <div>
-              <span className="mb-1.5 block text-xs text-slate-400">
-                Сумма-ориентир (₽, необязательно)
-              </span>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  value={amountHint}
-                  onChange={(e) => setAmountHint(e.target.value)}
-                  placeholder={page.min_amount_hint ? `от ${page.min_amount_hint}` : "Любая"}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-                />
-              </div>
-              {presetAmounts.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {presetAmounts.map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setAmountHint(String(amt))}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-300 hover:border-violet-500"
-                    >
-                      {amt} ₽
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-xs text-slate-400">Ваш никнейм (необязательно)</span>
+            <input
+              type="text"
+              maxLength={page.max_nick_len || 32}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="Аноним"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+            />
+          </label>
 
           <label className="block">
             <span className="mb-1.5 flex items-center justify-between text-xs text-slate-400">

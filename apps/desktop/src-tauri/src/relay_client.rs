@@ -152,23 +152,20 @@ pub async fn run_relay_loop(state: AppState) {
         let token = token.unwrap_or_default();
 
         let request = match ws_url.into_client_request() {
-            Ok(mut request) => {
-                match HeaderValue::from_str(&format!("Bearer {token}")) {
-                    Ok(value) => {
-                        request.headers_mut().insert("Authorization", value);
-                        request
-                    }
-                    Err(_) => {
-                        update_status(&state, |status| {
-                            status.last_error =
-                                Some("Некорректный токен авторизации".to_owned());
-                        });
-                        tokio::time::sleep(Duration::from_secs(backoff_secs)).await;
-                        backoff_secs = (backoff_secs * 2).min(RECONNECT_MAX_SECS);
-                        continue;
-                    }
+            Ok(mut request) => match HeaderValue::from_str(&format!("Bearer {token}")) {
+                Ok(value) => {
+                    request.headers_mut().insert("Authorization", value);
+                    request
                 }
-            }
+                Err(_) => {
+                    update_status(&state, |status| {
+                        status.last_error = Some("Некорректный токен авторизации".to_owned());
+                    });
+                    tokio::time::sleep(Duration::from_secs(backoff_secs)).await;
+                    backoff_secs = (backoff_secs * 2).min(RECONNECT_MAX_SECS);
+                    continue;
+                }
+            },
             Err(err) => {
                 update_status(&state, |status| {
                     status.last_error = Some(format!("Некорректный адрес relay: {err}"));
@@ -191,7 +188,8 @@ pub async fn run_relay_loop(state: AppState) {
                 if replaced {
                     // Another app instance took over the relay; wait for an explicit
                     // event before attempting to reconnect.
-                    let _ = tokio::time::timeout(Duration::from_secs(60), notify_rx.changed()).await;
+                    let _ =
+                        tokio::time::timeout(Duration::from_secs(60), notify_rx.changed()).await;
                 } else {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                 }
@@ -229,10 +227,7 @@ fn handle_server_frame(state: &AppState, text: &str, last_sent_gen: &mut u64) ->
     };
     match value.get("type").and_then(Value::as_str) {
         Some("snapshot_ack") => {
-            let count = value
-                .get("cards")
-                .and_then(Value::as_u64)
-                .unwrap_or(0) as usize;
+            let count = value.get("cards").and_then(Value::as_u64).unwrap_or(0) as usize;
             update_status(state, |status| {
                 status.published_cards = count;
                 status.last_snapshot_ack_at = Some(chrono::Utc::now().to_rfc3339());

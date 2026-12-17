@@ -20,8 +20,6 @@ export interface DonationPageConfig {
   description: string;
   theme_json: DonationPageTheme;
   comment_prefix: string;
-  min_amount_hint: number | null;
-  preset_amounts_json: number[];
   max_nick_len: number;
   max_msg_len: number;
   is_published: boolean;
@@ -66,8 +64,6 @@ export interface PublicPageSettings {
   description: string;
   theme_json: DonationPageTheme;
   comment_prefix: string;
-  min_amount_hint: number | null;
-  preset_amounts_json: number[];
   max_nick_len: number;
   max_msg_len: number;
 }

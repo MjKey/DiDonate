@@ -226,7 +226,8 @@ impl LocalDb {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(|err| err.to_string())?;
         if version < 1 {
-            conn.execute_batch(SCHEMA_V1).map_err(|err| err.to_string())?;
+            conn.execute_batch(SCHEMA_V1)
+                .map_err(|err| err.to_string())?;
             conn.pragma_update(None, "user_version", 1)
                 .map_err(|err| err.to_string())?;
         }
@@ -275,7 +276,9 @@ impl LocalDb {
     }
 
     pub fn load_cards(&self) -> Result<Vec<CachedCard>, String> {
-        Ok(self.get_cache::<Vec<CachedCard>>(CACHE_CARDS)?.unwrap_or_default())
+        Ok(self
+            .get_cache::<Vec<CachedCard>>(CACHE_CARDS)?
+            .unwrap_or_default())
     }
 
     pub fn save_cards(&self, cards: &[CachedCard]) -> Result<(), String> {
@@ -298,11 +301,8 @@ impl LocalDb {
         )
         .map_err(|err| err.to_string())?;
         if clear_cards {
-            conn.execute(
-                "DELETE FROM app_cache WHERE key = ?1",
-                params![CACHE_CARDS],
-            )
-            .map_err(|err| err.to_string())?;
+            conn.execute("DELETE FROM app_cache WHERE key = ?1", params![CACHE_CARDS])
+                .map_err(|err| err.to_string())?;
         }
         Ok(())
     }

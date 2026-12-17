@@ -4,7 +4,6 @@ export interface DonateHashPayload {
   bankId?: string;
   nick?: string;
   msg?: string;
-  amount?: string;
 }
 
 export interface ParsedDonateHash extends DonateHashPayload {
@@ -17,7 +16,6 @@ export function buildDonateHash(payload: DonateHashPayload): string {
   if (payload.bankId) params.set("b", payload.bankId);
   if (payload.nick?.trim()) params.set("n", payload.nick.trim());
   if (payload.msg?.trim()) params.set("m", payload.msg.trim());
-  if (payload.amount?.trim()) params.set("a", payload.amount.trim());
   return `#${params.toString()}`;
 }
 
@@ -36,7 +34,6 @@ export function parseDonateHash(hash: string): ParsedDonateHash {
     bankId: params.get("b") ?? undefined,
     nick: params.get("n") ?? undefined,
     msg: params.get("m") ?? undefined,
-    amount: params.get("a") ?? undefined,
   };
 }
 

@@ -55,8 +55,6 @@ export function DashboardClient() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentPrefix, setCommentPrefix] = useState(DEFAULT_COMMENT_PREFIX);
-  const [minAmountHint, setMinAmountHint] = useState("");
-  const [presetsInput, setPresetsInput] = useState("100, 300, 500, 1000");
   const [themePreset, setThemePreset] = useState("midnight");
   const [themeAccent, setThemeAccent] = useState("#7C5CFF");
   const [maxNickLen, setMaxNickLen] = useState(32);
@@ -64,17 +62,13 @@ export function DashboardClient() {
   const [isPublished, setIsPublished] = useState(true);
   const [pageBusy, setPageBusy] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
 
   const syncPageFields = useCallback((data: MeResponse) => {
     setSlug(data.user.slug);
     setTitle(data.page.title);
     setDescription(data.page.description);
     setCommentPrefix(data.page.comment_prefix || DEFAULT_COMMENT_PREFIX);
-    setMinAmountHint(data.page.min_amount_hint ? String(data.page.min_amount_hint) : "");
-    const presets = Array.isArray(data.page.preset_amounts_json)
-      ? data.page.preset_amounts_json
-      : [100, 300, 500, 1000];
-    setPresetsInput(presets.join(", "));
     setThemePreset(data.page.theme_json?.preset ?? "midnight");
     setThemeAccent(data.page.theme_json?.accent ?? "#7C5CFF");
     setMaxNickLen(data.page.max_nick_len);
@@ -228,10 +222,6 @@ export function DashboardClient() {
     e.preventDefault();
     setPageBusy(true);
     setNotice(null);
-    const parsedPresets = presetsInput
-      .split(/[\s,;]+/)
-      .map((s) => Number.parseInt(s, 10))
-      .filter((n) => Number.isFinite(n) && n >= 10 && n <= 1_000_000);
 
     try {
       const res = await fetch("/api/v1/me/page", {
@@ -244,8 +234,6 @@ export function DashboardClient() {
           description,
           theme_json: { preset: themePreset, accent: themeAccent },
           comment_prefix: commentPrefix,
-          min_amount_hint: minAmountHint ? Number.parseInt(minAmountHint, 10) : null,
-          preset_amounts: parsedPresets,
           max_nick_len: maxNickLen,
           max_msg_len: maxMsgLen,
           is_published: isPublished,
@@ -269,6 +257,37 @@ export function DashboardClient() {
     await fetch(endpoint, { method: "POST", credentials: "include" });
     setMe(null);
     setAuditLogs([]);
+  }
+
+  async function handleDeleteAccount() {
+    const confirmed = window.confirm(
+      "Удалить аккаунт DiDonate безвозвратно? Будут удалены профиль, настройки страницы, сохранённые на сервере карты, сессии и журнал изменений. Это действие нельзя отменить."
+    );
+    if (!confirmed) return;
+    setAccountBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/v1/me", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        let message = "Не удалось удалить аккаунт";
+        try {
+          const json = (await res.json()) as { error?: string };
+          if (json.error) message = json.error;
+        } catch {
+          // ignore parse errors
+        }
+        setNotice({ type: "err", text: message });
+        return;
+      }
+      setMe(null);
+      setAuditLogs([]);
+      setNotice({ type: "ok", text: "Аккаунт удалён" });
+    } finally {
+      setAccountBusy(false);
+    }
   }
 
   async function handleChangeStorageMode(mode: "server" | "app_only") {
@@ -709,8 +728,8 @@ export function DashboardClient() {
             />
           </label>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <label className="block sm:col-span-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="block">
               <span className="mb-1 block text-xs text-slate-400">Префикс комментария</span>
               <input
                 type="text"
@@ -721,53 +740,32 @@ export function DashboardClient() {
               />
             </label>
 
-            <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">Мин. сумма-подсказка (₽)</span>
-              <input
-                type="number"
-                value={minAmountHint}
-                onChange={(e) => setMinAmountHint(e.target.value)}
-                placeholder="50"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </label>
-          </div>
+            <div className="grid grid-cols-2 gap-4">
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-400">Тема</span>
+                <select
+                  value={themePreset}
+                  onChange={(e) => setThemePreset(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+                >
+                  {THEME_PRESETS.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-4">
-            <label className="block sm:col-span-2">
-              <span className="mb-1 block text-xs text-slate-400">Быстрые суммы (через запятую)</span>
-              <input
-                type="text"
-                value={presetsInput}
-                onChange={(e) => setPresetsInput(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">Тема</span>
-              <select
-                value={themePreset}
-                onChange={(e) => setThemePreset(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500"
-              >
-                {THEME_PRESETS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">Акцент</span>
-              <input
-                type="color"
-                value={themeAccent}
-                onChange={(e) => setThemeAccent(e.target.value)}
-                className="h-[42px] w-full cursor-pointer rounded-xl border border-slate-700 bg-slate-950 p-1"
-              />
-            </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-400">Акцент</span>
+                <input
+                  type="color"
+                  value={themeAccent}
+                  onChange={(e) => setThemeAccent(e.target.value)}
+                  className="h-[42px] w-full cursor-pointer rounded-xl border border-slate-700 bg-slate-950 p-1"
+                />
+              </label>
+            </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-4">
@@ -898,6 +896,24 @@ export function DashboardClient() {
               className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
             >
               Завершить все сессии
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5">
+            <h2 className="text-base font-semibold text-rose-200">Удаление аккаунта</h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              Полностью удалит аккаунт DiDonate и все связанные данные на сервере: профиль, настройки
+              страницы, сохранённые на сервере карты, сессии и журнал изменений. Действие
+              необратимо. Если приложение DiDonate хранит карты локально в режиме «Только через
+              приложение», удалите их в самом приложении до удаления аккаунта.
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleDeleteAccount()}
+              disabled={accountBusy}
+              className="mt-4 rounded-xl border border-rose-500/50 bg-rose-600/80 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {accountBusy ? "Удаление..." : "Удалить аккаунт"}
             </button>
           </div>
 

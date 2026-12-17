@@ -559,6 +559,34 @@ pub async fn desktop_exchange(
     }))
 }
 
+pub async fn delete_account(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let ip = client_ip_from_headers(&headers);
+    state
+        .rate_limiter
+        .check(&format!("write:{ip}"), 60, Duration::from_secs(60))?;
+
+    let result = sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(auth.user_id)
+        .execute(&state.db)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+    if result.rows_affected() == 0 {
+        return Err(ApiError::NotFound("Аккаунт не найден"));
+    }
+    state.relay.disconnect_user(auth.user_id);
+
+    let clear_str = build_clear_cookie(state.config.secure_cookies);
+    let clear_val = HeaderValue::from_str(&clear_str).map_err(|_| ApiError::Internal)?;
+
+    let mut response = Json(LogoutResponse { ok: true }).into_response();
+    response.headers_mut().insert(SET_COOKIE, clear_val);
+    Ok(response)
+}
+
 pub async fn logout(State(state): State<AppState>, auth: AuthUser) -> Result<Response, ApiError> {
     sqlx::query("DELETE FROM sessions WHERE id = $1")
         .bind(auth.session_id)
