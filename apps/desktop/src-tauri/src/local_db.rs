@@ -331,7 +331,7 @@ mod tests {
         let card = sample_card();
         {
             let db = LocalDb::open(&path, &key).unwrap();
-            db.save_cards(&[card.clone()]).unwrap();
+            db.save_cards(std::slice::from_ref(&card)).unwrap();
             let mut publish: Option<bool> = db.get_cache(CACHE_PUBLISH_ENABLED).unwrap();
             assert_eq!(publish, None);
             db.set_cache(CACHE_PUBLISH_ENABLED, &true).unwrap();

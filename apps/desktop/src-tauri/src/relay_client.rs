@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use futures_util::stream::{SplitSink, SplitStream};
+use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -20,7 +20,6 @@ const HEARTBEAT_SECS: u64 = 20;
 const RECONNECT_MAX_SECS: u64 = 30;
 
 type WsSink = SplitSink<WebSocketStream<MaybeTlsStream<TcpStream>>, Message>;
-type WsStream = SplitStream<WebSocketStream<MaybeTlsStream<TcpStream>>>;
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RelayStatus {
@@ -216,7 +215,7 @@ enum FrameOutcome {
 
 async fn send_json(write: &mut WsSink, value: Value) -> bool {
     write
-        .send(Message::Text(value.to_string().into()))
+        .send(Message::Text(value.to_string()))
         .await
         .is_ok()
 }
