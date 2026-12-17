@@ -7,39 +7,36 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ active }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08060f]/75 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-        <Link href="/" className="group flex items-center gap-3">
+    <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+        <Link href="/" className="flex items-center gap-3">
           <img
             src="/logo.png"
             alt="DiDonate"
-            className="h-9 w-9 rounded-xl shadow-md shadow-[#f43f8e]/25 transition duration-200 group-hover:scale-105"
+            className="h-9 w-9 rounded-lg border border-[var(--border-subtle)]"
           />
-          <div className="leading-tight">
-            <div className="text-brand-gradient text-lg font-extrabold tracking-tight">
-              DiDonate
-            </div>
-            <div className="text-[11px] text-white/50">Прямые донаты на карту</div>
-          </div>
+          <span className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+            DiDonate
+          </span>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
           <Link
             href="/"
-            className={`rounded-xl px-3 py-1.5 text-xs font-medium transition sm:text-sm ${
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
               active === "home"
-                ? "bg-white/10 text-white"
-                : "text-white/70 hover:bg-white/5 hover:text-white"
+                ? "bg-[var(--bg-surface-2)] text-[var(--ink-primary)]"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             Главная
           </Link>
           <Link
             href="/faq"
-            className={`rounded-xl px-3 py-1.5 text-xs font-medium transition sm:text-sm ${
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
               active === "faq"
-                ? "bg-white/10 text-white"
-                : "text-white/70 hover:bg-white/5 hover:text-white"
+                ? "bg-[var(--bg-surface-2)] text-[var(--ink-primary)]"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             F.A.Q.
@@ -48,7 +45,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             href="https://github.com/MjKey/DiDonate/actions"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl px-3 py-1.5 text-xs font-medium text-white/70 transition hover:bg-white/5 hover:text-white sm:text-sm"
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
           >
             Скачать
           </a>
@@ -56,11 +53,11 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             href="https://github.com/MjKey/DiDonate"
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden rounded-xl px-3 py-1.5 text-xs font-medium text-white/70 transition hover:bg-white/5 hover:text-white sm:inline-block sm:text-sm"
+            className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] sm:inline-block"
           >
             GitHub
           </a>
-          <div className="pl-1">
+          <div className="pl-2">
             <HeaderAuthButton />
           </div>
         </nav>

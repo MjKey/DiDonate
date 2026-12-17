@@ -439,9 +439,10 @@ pub async fn bank_open(
 
     let allowed_custom_host = if bank == BankCode::Custom {
         if dev_mode {
-            Some(extract_any_http_host(&target_url).ok_or_else(|| {
-                "Укажите корректный HTTP/HTTPS-адрес (режим -dev)".to_owned()
-            })?)
+            Some(
+                extract_any_http_host(&target_url)
+                    .ok_or_else(|| "Укажите корректный HTTP/HTTPS-адрес (режим -dev)".to_owned())?,
+            )
         } else {
             Some(
                 extract_https_host(&target_url)

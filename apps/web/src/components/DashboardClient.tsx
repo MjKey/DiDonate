@@ -26,7 +26,7 @@ interface StorageModeState {
 }
 
 const THEME_PRESETS = [
-  { id: "peach", label: "Sunset Peach" },
+  { id: "peach", label: "Studio Peach" },
   { id: "midnight", label: "Midnight" },
   { id: "cyber", label: "Cyberpunk" },
   { id: "emerald", label: "Emerald" },
@@ -80,7 +80,7 @@ export function DashboardClient() {
   const [description, setDescription] = useState("");
   const [commentPrefix, setCommentPrefix] = useState(DEFAULT_COMMENT_PREFIX);
   const [themePreset, setThemePreset] = useState("peach");
-  const [themeAccent, setThemeAccent] = useState("#F43F8E");
+  const [themeAccent, setThemeAccent] = useState("#F28B66");
   const [maxNickLen, setMaxNickLen] = useState(32);
   const [maxMsgLen, setMaxMsgLen] = useState(150);
   const [isPublished, setIsPublished] = useState(true);
@@ -94,7 +94,7 @@ export function DashboardClient() {
     setDescription(data.page.description);
     setCommentPrefix(data.page.comment_prefix || DEFAULT_COMMENT_PREFIX);
     setThemePreset(data.page.theme_json?.preset ?? "peach");
-    setThemeAccent(data.page.theme_json?.accent ?? "#F43F8E");
+    setThemeAccent(data.page.theme_json?.accent ?? "#F28B66");
     setMaxNickLen(data.page.max_nick_len);
     setMaxMsgLen(data.page.max_msg_len);
     setIsPublished(data.page.is_published);
@@ -364,7 +364,7 @@ export function DashboardClient() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-16 text-center text-white/60">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-16 text-center text-sm text-[var(--ink-muted)]">
         Загрузка личного кабинета...
       </main>
     );
@@ -373,27 +373,23 @@ export function DashboardClient() {
   if (!me) {
     return (
       <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-5 py-16">
-        <div className="glass-card w-full rounded-3xl p-8 text-center">
-          <h1 className="text-2xl font-bold text-white">Личный кабинет DiDonate</h1>
-          <p className="mt-2 text-sm text-white/65">
+        <div className="surface w-full p-8 text-center">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">
+            Личный кабинет DiDonate
+          </h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             Войдите через Twitch, чтобы настроить свою страницу донатов и добавить карты.
           </p>
           {authError && (
-            <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/15 p-3 text-xs text-rose-200">
+            <div className="mt-4 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-3 text-xs text-[var(--ink-primary)]">
               Авторизация не завершена ({authError}). Попробуйте войти ещё раз.
             </div>
           )}
           <div className="mt-6 flex flex-col gap-3">
-            <a
-              href="/api/v1/auth/twitch"
-              className="btn-brand rounded-xl px-5 py-3 text-sm font-semibold"
-            >
+            <a href="/api/v1/auth/twitch" className="btn-primary px-5 py-3 text-sm">
               Войти через Twitch
             </a>
-            <Link
-              href="/"
-              className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm text-white/80 hover:text-white"
-            >
+            <Link href="/" className="btn-secondary px-5 py-2.5 text-sm">
               На главную
             </Link>
           </div>
@@ -412,19 +408,21 @@ export function DashboardClient() {
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">
-      <div className="glass-card mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5">
+      <div className="surface mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3.5">
           {me.user.avatar_url && (
             <img
               src={me.user.avatar_url}
               alt={me.user.display_name}
-              className="h-12 w-12 rounded-full border-2 border-[#f43f8e]/60"
+              className="h-12 w-12 rounded-full border border-[var(--border-strong)]"
               referrerPolicy="no-referrer"
             />
           )}
           <div>
-            <div className="font-bold text-white">{me.user.display_name}</div>
-            <div className="text-xs text-white/55">@{me.user.twitch_login}</div>
+            <div className="font-display font-bold text-[var(--ink-primary)]">
+              {me.user.display_name}
+            </div>
+            <div className="text-xs text-[var(--ink-muted)]">@{me.user.twitch_login}</div>
           </div>
         </div>
 
@@ -432,21 +430,21 @@ export function DashboardClient() {
           <button
             type="button"
             onClick={handleCopyPublicUrl}
-            className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-white/85 transition hover:border-[#f43f8e]/50 hover:text-white"
+            className="btn-secondary px-3.5 py-2 text-xs"
           >
-            {copiedLink ? "✓ Ссылка скопирована" : `Копировать /u/${me.user.slug}`}
+            {copiedLink ? "Ссылка скопирована" : `Копировать /u/${me.user.slug}`}
           </button>
           <Link
             href={`/u/${me.user.slug}`}
             target="_blank"
-            className="btn-brand rounded-xl px-4 py-2 text-xs font-semibold"
+            className="btn-primary px-4 py-2 text-xs"
           >
-            Открыть страницу доната ↗
+            Открыть страницу доната
           </Link>
           <button
             type="button"
             onClick={() => void handleLogout(false)}
-            className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs text-white/75 transition hover:border-rose-500/50 hover:text-rose-300"
+            className="btn-secondary px-3.5 py-2 text-xs hover:border-[var(--danger)] hover:text-[var(--danger)]"
           >
             Выйти
           </button>
@@ -454,17 +452,16 @@ export function DashboardClient() {
       </div>
 
       {storageMode === null && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ff9a76]/40 bg-[#ff9a76]/10 p-4">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] p-4">
           <div>
-            <div className="text-sm font-semibold text-[#ffd7c4]">Выберите, как хранить карты</div>
-            <p className="mt-1 text-xs text-white/75">
+            <div className="text-sm font-semibold text-[var(--ink-primary)]">
+              Выберите, как хранить карты
+            </div>
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
               Пока режим хранения не выбран, ваша страница доната скрыта.
             </p>
           </div>
-          <Link
-            href="/onboarding/storage"
-            className="btn-brand rounded-xl px-4 py-2 text-xs font-semibold"
-          >
+          <Link href="/onboarding/storage" className="btn-primary px-4 py-2 text-xs">
             Выбрать режим
           </Link>
         </div>
@@ -481,10 +478,10 @@ export function DashboardClient() {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`rounded-xl border px-4 py-2 text-sm font-medium transition ${
+            className={`rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
               tab === item.id
-                ? "border-[#f43f8e]/70 bg-gradient-to-r from-[#ff9a76]/20 via-[#f43f8e]/20 to-[#8b5cf6]/20 text-white shadow-sm"
-                : "border-white/10 bg-white/5 text-white/65 hover:border-white/25 hover:text-white"
+                ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
             }`}
           >
             {item.label}
@@ -494,10 +491,10 @@ export function DashboardClient() {
 
       {notice && (
         <div
-          className={`mb-5 rounded-2xl border px-4 py-3 text-sm ${
+          className={`mb-5 rounded-xl border px-4 py-3 text-sm ${
             notice.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-              : "border-rose-500/40 bg-rose-500/15 text-rose-200"
+              ? "border-[var(--ok)] bg-[var(--ok-soft)] text-[var(--ink-primary)]"
+              : "border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--ink-primary)]"
           }`}
         >
           {notice.text}
@@ -505,24 +502,25 @@ export function DashboardClient() {
       )}
 
       {tab === "cards" && storageMode === null && (
-        <div className="glass-card rounded-3xl p-8 text-center">
-          <h2 className="text-base font-semibold text-white">Сначала выберите режим хранения</h2>
-          <p className="mt-2 text-sm text-white/65">
+        <div className="surface p-8 text-center">
+          <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+            Сначала выберите режим хранения
+          </h2>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             От этого зависит, где будут храниться номера карт: на сервере или только в приложении.
           </p>
-          <Link
-            href="/onboarding/storage"
-            className="btn-brand mt-4 inline-block rounded-xl px-5 py-2.5 text-sm font-semibold"
-          >
+          <Link href="/onboarding/storage" className="btn-primary mt-4 px-5 py-2.5 text-sm">
             Выбрать режим
           </Link>
         </div>
       )}
 
       {tab === "cards" && storageMode === "app_only" && (
-        <div className="glass-card rounded-3xl p-8 text-center">
-          <h2 className="text-base font-bold text-white">Карты хранятся только в приложении</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-white/70">
+        <div className="surface p-8 text-center">
+          <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+            Карты хранятся только в приложении
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--ink-secondary)]">
             В этом режиме карты добавляются и управляются прямо в десктопном приложении DiDonate во
             вкладке «Аккаунт и карты». Пока приложение открыто на вашем ПК, зрители видят выбранные
             реквизиты на вашей странице.
@@ -532,19 +530,25 @@ export function DashboardClient() {
 
       {tab === "cards" && storageMode === "server" && (
         <div className="grid gap-6 lg:grid-cols-5">
-          <form onSubmit={handleAddCard} className="glass-card rounded-3xl p-6 lg:col-span-2">
-            <h2 className="mb-4 text-base font-bold text-white">Добавить банковскую карту</h2>
+          <form onSubmit={handleAddCard} className="surface p-6 lg:col-span-2">
+            <h2 className="font-display mb-4 text-base font-bold text-[var(--ink-primary)]">
+              Добавить банковскую карту
+            </h2>
 
             <div className="space-y-3.5">
               <label className="block">
-                <span className="mb-1 block text-xs text-white/60">Банк</span>
+                <span className="mb-1 block text-xs text-[var(--ink-muted)]">Банк</span>
                 <select
                   value={newBankCode}
                   onChange={(e) => setNewBankCode(e.target.value)}
-                  className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+                  className="field w-full px-3 py-2.5 text-sm"
                 >
                   {banks.map((b) => (
-                    <option key={b.code} value={b.code} className="bg-[#110d1c] text-white">
+                    <option
+                      key={b.code}
+                      value={b.code}
+                      className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+                    >
                       {b.name} (коммент до {b.max_comment_length} симв.)
                     </option>
                   ))}
@@ -553,20 +557,20 @@ export function DashboardClient() {
 
               {newBankCode === "custom" && (
                 <label className="block">
-                  <span className="mb-1 block text-xs text-white/60">Название банка</span>
+                  <span className="mb-1 block text-xs text-[var(--ink-muted)]">Название банка</span>
                   <input
                     type="text"
                     maxLength={40}
                     value={newCustomBankName}
                     onChange={(e) => setNewCustomBankName(e.target.value)}
                     placeholder="Например: Почта Банк"
-                    className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+                    className="field w-full px-3 py-2.5 text-sm"
                   />
                 </label>
               )}
 
               <label className="block">
-                <span className="mb-1 block text-xs text-white/60">
+                <span className="mb-1 block text-xs text-[var(--ink-muted)]">
                   Номер карты (без срока и CVV)
                 </span>
                 <input
@@ -575,23 +579,23 @@ export function DashboardClient() {
                   value={newCardNumber}
                   onChange={(e) => setNewCardNumber(e.target.value)}
                   placeholder="2200 7000 0000 0000"
-                  className="brand-input w-full rounded-xl px-3 py-2.5 font-mono text-sm"
+                  className="field tabular-mono w-full px-3 py-2.5 text-sm"
                 />
                 {newCardNumber.trim() && (
                   <span
                     className={`mt-1 block text-xs ${
-                      cardValidation.valid ? "text-emerald-400" : "text-[#ffbfa3]"
+                      cardValidation.valid ? "text-[var(--ok)]" : "text-[var(--accent)]"
                     }`}
                   >
                     {cardValidation.valid
-                      ? `✓ ${paymentSystemLabel(cardValidation.paymentSystem)} · ${cardValidation.formatted}`
+                      ? `${paymentSystemLabel(cardValidation.paymentSystem)} / ${cardValidation.formatted}`
                       : cardValidation.error}
                   </span>
                 )}
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-xs text-white/60">
+                <span className="mb-1 block text-xs text-[var(--ink-muted)]">
                   Имя получателя (необязательно)
                 </span>
                 <input
@@ -600,29 +604,31 @@ export function DashboardClient() {
                   value={newRecipient}
                   onChange={(e) => setNewRecipient(e.target.value)}
                   placeholder="Например: Иван И."
-                  className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+                  className="field w-full px-3 py-2.5 text-sm"
                 />
               </label>
             </div>
 
-            <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-relaxed text-white/65">
-              Указывайте только номер карты - срок действия и CVV-код не нужны. Для донатов удобно
+            <p className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-xs leading-relaxed text-[var(--ink-muted)]">
+              Указывайте только номер карты — срок действия и CVV-код не нужны. Для донатов удобно
               использовать отдельную дебетовую карту.
-            </div>
+            </p>
 
             <button
               type="submit"
               disabled={cardBusy}
-              className="btn-brand mt-4 w-full rounded-xl py-2.5 text-sm font-semibold disabled:opacity-60"
+              className="btn-primary mt-4 w-full py-2.5 text-sm"
             >
               {cardBusy ? "Сохранение..." : "Добавить карту"}
             </button>
           </form>
 
-          <div className="glass-card rounded-3xl p-6 lg:col-span-3">
-            <h2 className="mb-4 text-base font-bold text-white">Подключённые карты</h2>
+          <div className="surface p-6 lg:col-span-3">
+            <h2 className="font-display mb-4 text-base font-bold text-[var(--ink-primary)]">
+              Подключённые карты
+            </h2>
             {me.payment_methods.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/55">
+              <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--ink-muted)]">
                 Пока нет ни одной карты. Добавьте первую карту слева, чтобы зрители могли выбирать
                 банк на вашей странице.
               </div>
@@ -631,11 +637,7 @@ export function DashboardClient() {
                 {me.payment_methods.map((card, idx) => (
                   <div
                     key={card.id}
-                    className={`rounded-2xl border p-4 transition ${
-                      card.is_enabled
-                        ? "border-white/12 bg-[#08060f]/60"
-                        : "border-white/5 bg-[#08060f]/30 opacity-60"
-                    }`}
+                    className={`surface-well p-4 ${card.is_enabled ? "" : "opacity-60"}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
@@ -643,8 +645,10 @@ export function DashboardClient() {
                           className="h-3 w-3 rounded-full"
                           style={{ backgroundColor: card.accent_color }}
                         />
-                        <span className="font-semibold text-white">{card.bank_name}</span>
-                        <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] text-white/80">
+                        <span className="font-semibold text-[var(--ink-primary)]">
+                          {card.bank_name}
+                        </span>
+                        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
                           {paymentSystemLabel(card.payment_system)}
                         </span>
                       </div>
@@ -654,7 +658,7 @@ export function DashboardClient() {
                           type="button"
                           onClick={() => void handleMoveCard(idx, -1)}
                           disabled={idx === 0}
-                          className="rounded-lg border border-white/15 px-2 py-1 text-xs text-white/75 disabled:opacity-30"
+                          className="btn-secondary px-2 py-1 text-xs"
                         >
                           ↑
                         </button>
@@ -662,32 +666,32 @@ export function DashboardClient() {
                           type="button"
                           onClick={() => void handleMoveCard(idx, 1)}
                           disabled={idx === me.payment_methods.length - 1}
-                          className="rounded-lg border border-white/15 px-2 py-1 text-xs text-white/75 disabled:opacity-30"
+                          className="btn-secondary px-2 py-1 text-xs"
                         >
                           ↓
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleToggleCard(card)}
-                          className="rounded-lg border border-white/15 px-2.5 py-1 text-xs text-white/85 hover:border-white/35"
+                          className="btn-secondary px-2.5 py-1 text-xs"
                         >
                           {card.is_enabled ? "Скрыть" : "Показать"}
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDeleteCard(card)}
-                          className="rounded-lg border border-rose-500/35 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/15"
+                          className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-90"
                         >
                           Удалить
                         </button>
                       </div>
                     </div>
 
-                    <div className="mt-2 font-mono text-sm text-[#6ee7b7]">
+                    <div className="tabular-mono mt-2 text-sm text-[var(--ok)]">
                       {card.formatted_card}
                     </div>
                     {card.recipient_name && (
-                      <div className="mt-1 text-xs text-white/55">
+                      <div className="mt-1 text-xs text-[var(--ink-muted)]">
                         Получатель: {card.recipient_name}
                       </div>
                     )}
@@ -700,67 +704,75 @@ export function DashboardClient() {
       )}
 
       {tab === "page" && (
-        <form onSubmit={handleSavePage} className="glass-card rounded-3xl p-6">
+        <form onSubmit={handleSavePage} className="surface p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-xs text-white/60">Адрес страницы (slug)</span>
-              <div className="brand-input flex items-center rounded-xl px-3">
-                <span className="text-xs text-white/45">di.mjkey.ru/u/</span>
+              <span className="mb-1 block text-xs text-[var(--ink-muted)]">
+                Адрес страницы (slug)
+              </span>
+              <div className="field flex items-center px-3">
+                <span className="tabular-mono text-xs text-[var(--ink-muted)]">di.mjkey.ru/u/</span>
                 <input
                   type="text"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
-                  className="w-full bg-transparent py-2.5 pl-1 text-sm text-white outline-none"
+                  className="tabular-mono w-full bg-transparent py-2.5 pl-1 text-sm text-[var(--ink-primary)] outline-none"
                 />
               </div>
             </label>
 
             <label className="block">
-              <span className="mb-1 block text-xs text-white/60">Заголовок страницы</span>
+              <span className="mb-1 block text-xs text-[var(--ink-muted)]">Заголовок страницы</span>
               <input
                 type="text"
                 maxLength={80}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+                className="field w-full px-3 py-2.5 text-sm"
               />
             </label>
           </div>
 
           <label className="mt-4 block">
-            <span className="mb-1 block text-xs text-white/60">Приветственный текст</span>
+            <span className="mb-1 block text-xs text-[var(--ink-muted)]">Приветственный текст</span>
             <textarea
               rows={3}
               maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Спасибо за поддержку стрима!"
-              className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+              className="field w-full px-3 py-2.5 text-sm"
             />
           </label>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-xs text-white/60">Префикс комментария</span>
+              <span className="mb-1 block text-xs text-[var(--ink-muted)]">
+                Префикс комментария
+              </span>
               <input
                 type="text"
                 maxLength={64}
                 value={commentPrefix}
                 onChange={(e) => setCommentPrefix(e.target.value)}
-                className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+                className="field w-full px-3 py-2.5 text-sm"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-4">
               <label className="block">
-                <span className="mb-1 block text-xs text-white/60">Тема</span>
+                <span className="mb-1 block text-xs text-[var(--ink-muted)]">Тема</span>
                 <select
                   value={themePreset}
                   onChange={(e) => setThemePreset(e.target.value)}
-                  className="brand-input w-full rounded-xl px-3 py-2.5 text-sm"
+                  className="field w-full px-3 py-2.5 text-sm"
                 >
                   {THEME_PRESETS.map((t) => (
-                    <option key={t.id} value={t.id} className="bg-[#110d1c] text-white">
+                    <option
+                      key={t.id}
+                      value={t.id}
+                      className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+                    >
                       {t.label}
                     </option>
                   ))}
@@ -768,33 +780,29 @@ export function DashboardClient() {
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-xs text-white/60">Акцент</span>
+                <span className="mb-1 block text-xs text-[var(--ink-muted)]">Акцент</span>
                 <input
                   type="color"
                   value={themeAccent}
                   onChange={(e) => setThemeAccent(e.target.value)}
-                  className="brand-input h-[42px] w-full cursor-pointer rounded-xl p-1"
+                  className="field h-[42px] w-full cursor-pointer p-1"
                 />
               </label>
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4">
-            <label className="flex items-center gap-2 text-sm text-white/80">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+            <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
               <input
                 type="checkbox"
                 checked={isPublished}
                 onChange={(e) => setIsPublished(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#f43f8e]"
+                className="h-4 w-4 rounded accent-[var(--accent)]"
               />
               Публичная страница доната включена
             </label>
 
-            <button
-              type="submit"
-              disabled={pageBusy}
-              className="btn-brand rounded-xl px-6 py-2.5 text-sm font-semibold disabled:opacity-60"
-            >
+            <button type="submit" disabled={pageBusy} className="btn-primary px-6 py-2.5 text-sm">
               {pageBusy ? "Сохранение..." : "Сохранить настройки"}
             </button>
           </div>
@@ -802,11 +810,13 @@ export function DashboardClient() {
       )}
 
       {tab === "desktop" && (
-        <div className="glass-card rounded-3xl p-6">
-          <h2 className="text-lg font-bold text-white">Десктопный клиент DiDonate для Windows</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/75">
+        <div className="surface p-6">
+          <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
+            Десктопный клиент DiDonate для Windows
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
             Приложение локально отслеживает входящие переводы в вашем онлайн-банке, запускает
-            красивые OBS-виджеты (AlertBox, озвучку TTS, цели) и при желании дублирует алерты в
+            OBS-виджеты (AlertBox, озвучку TTS, цели) и при желании дублирует алерты в
             DonationAlerts и Discord.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
@@ -814,14 +824,11 @@ export function DashboardClient() {
               href="https://github.com/MjKey/DiDonate/actions"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-brand rounded-xl px-5 py-2.5 text-sm font-semibold"
+              className="btn-primary px-5 py-2.5 text-sm"
             >
               Скачать для Windows (GitHub Actions)
             </a>
-            <Link
-              href="/faq"
-              className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:border-[#f43f8e]/50 hover:text-white"
-            >
+            <Link href="/faq" className="btn-secondary px-5 py-2.5 text-sm">
               Как устроен мониторинг банков?
             </Link>
           </div>
@@ -830,17 +837,22 @@ export function DashboardClient() {
 
       {tab === "security" && (
         <div className="space-y-5">
-          <div className="glass-card rounded-3xl p-6">
+          <div className="surface p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-white">Хранение номеров карт</h2>
-              <Link href="/faq" className="text-xs font-medium text-[#ffbfa3] hover:text-white">
-                Подробнее в F.A.Q. →
+              <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+                Хранение номеров карт
+              </h2>
+              <Link
+                href="/faq"
+                className="text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)]"
+              >
+                Подробнее в F.A.Q.
               </Link>
             </div>
-            <p className="mt-1.5 text-sm text-white/80">
-              Текущий режим: <strong className="text-white">{storageModeLabel}</strong>
+            <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+              Текущий режим: <strong className="text-[var(--ink-primary)]">{storageModeLabel}</strong>
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
               {storageMode === "server" &&
                 "Номера карт сохранены в базе сайта, поэтому страница доната работает даже при выключенном приложении."}
               {storageMode === "app_only" &&
@@ -850,10 +862,7 @@ export function DashboardClient() {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {storageMode === null && (
-                <Link
-                  href="/onboarding/storage"
-                  className="btn-brand rounded-xl px-4 py-2 text-xs font-semibold"
-                >
+                <Link href="/onboarding/storage" className="btn-primary px-4 py-2 text-xs">
                   Выбрать режим
                 </Link>
               )}
@@ -866,14 +875,14 @@ export function DashboardClient() {
                       storageModeBusy ||
                       (me.payment_methods.length > 0 && !storageModeState?.can_switch_to_app_only)
                     }
-                    className="rounded-xl border border-[#ff9a76]/40 bg-[#ff9a76]/10 px-4 py-2 text-xs font-semibold text-[#ffd7c4] hover:bg-[#ff9a76]/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn-secondary px-4 py-2 text-xs"
                   >
                     Перейти на «Только через приложение»
                   </button>
                   {me.payment_methods.length > 0 && (
-                    <span className="text-xs text-white/60">
+                    <span className="text-xs text-[var(--ink-muted)]">
                       {storageModeState?.can_switch_to_app_only
-                        ? "Приложение подключено - карты можно перенести на ПК."
+                        ? "Приложение подключено — карты можно перенести на ПК."
                         : storageModeState?.app_online
                           ? "Нажмите «Синхронизировать» в приложении и повторите."
                           : "Чтобы перенести карты, запустите приложение DiDonate на ПК."}
@@ -887,11 +896,11 @@ export function DashboardClient() {
                     type="button"
                     onClick={() => void handleChangeStorageMode("server")}
                     disabled={storageModeBusy}
-                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white/85 hover:border-white/35 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn-secondary px-4 py-2 text-xs"
                   >
                     Перейти на «На сервере»
                   </button>
-                  <span className="text-xs text-white/60">
+                  <span className="text-xs text-[var(--ink-muted)]">
                     {me.payment_methods.length > 0
                       ? "Карты останутся в приложении, пока вы не перенесёте их на сайт."
                       : "Перенести карты на сервер можно одной кнопкой в самом приложении DiDonate."}
@@ -901,37 +910,41 @@ export function DashboardClient() {
             </div>
           </div>
 
-          <div className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-3xl p-6">
+          <div className="surface flex flex-wrap items-center justify-between gap-4 p-6">
             <div>
-              <h2 className="text-base font-bold text-white">Активные сессии</h2>
-              <p className="mt-1 text-xs text-white/60">
+              <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+                Активные сессии
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
                 Вы можете завершить вход на всех остальных устройствах и в приложении.
               </p>
             </div>
             <button
               type="button"
               onClick={() => void handleLogout(true)}
-              className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
+              className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-opacity hover:opacity-90"
             >
               Выйти со всех устройств
             </button>
           </div>
 
-          <div className="glass-card rounded-3xl p-6">
-            <h2 className="mb-3 text-base font-bold text-white">История действий</h2>
+          <div className="surface p-6">
+            <h2 className="font-display mb-3 text-base font-bold text-[var(--ink-primary)]">
+              История действий
+            </h2>
             {auditLogs.length === 0 ? (
-              <p className="text-sm text-white/55">Записей пока нет.</p>
+              <p className="text-sm text-[var(--ink-muted)]">Записей пока нет.</p>
             ) : (
-              <div className="space-y-2 text-xs">
+              <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] text-xs">
                 {auditLogs.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#08060f]/55 px-3.5 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                   >
-                    <span className="font-medium text-[#ffbfa3]">
+                    <span className="font-medium text-[var(--ink-primary)]">
                       {formatAuditAction(entry.action)}
                     </span>
-                    <span className="text-white/50">
+                    <span className="text-[var(--ink-muted)]">
                       {new Date(entry.created_at).toLocaleString("ru-RU")}
                     </span>
                   </div>
@@ -940,9 +953,11 @@ export function DashboardClient() {
             )}
           </div>
 
-          <div className="rounded-3xl border border-rose-500/30 bg-rose-500/10 p-6 backdrop-blur-xl">
-            <h2 className="text-base font-bold text-rose-200">Удаление аккаунта</h2>
-            <p className="mt-1 text-xs leading-relaxed text-white/65">
+          <div className="rounded-2xl border border-[var(--danger)] bg-[var(--danger-soft)] p-6">
+            <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+              Удаление аккаунта
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
               Удалит ваш профиль, настройки страницы, сохранённые на сервере карты и активные
               сессии. Действие необратимо.
             </p>
@@ -950,7 +965,7 @@ export function DashboardClient() {
               type="button"
               onClick={() => void handleDeleteAccount()}
               disabled={accountBusy}
-              className="mt-4 rounded-xl border border-rose-500/50 bg-rose-600/80 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-4 rounded-lg bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {accountBusy ? "Удаление..." : "Удалить аккаунт"}
             </button>

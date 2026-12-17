@@ -18,7 +18,7 @@ interface DonatePageClientProps {
 export function DonatePageClient({ data }: DonatePageClientProps) {
   const router = useRouter();
   const { streamer, page, payment_methods: methods } = data;
-  const accent = page.theme_json?.accent || "#F43F8E";
+  const accent = page.theme_json?.accent || "#F28B66";
 
   const [selectedMethodId, setSelectedMethodId] = useState<string>(methods[0]?.id ?? "");
   const [nickname, setNickname] = useState<string>("");
@@ -115,35 +115,32 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
   if (data.online === false) {
     return (
       <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-5 py-16 text-center">
-        <div className="glass-card w-full rounded-3xl p-8">
+        <div className="surface w-full p-8">
           {streamer.avatar_url && (
             <img
               src={streamer.avatar_url}
               alt={streamer.display_name}
-              className="mx-auto mb-3 h-16 w-16 rounded-full border-2 shadow-lg"
+              className="mx-auto mb-3 h-16 w-16 rounded-full border-2"
               style={{ borderColor: accent }}
               referrerPolicy="no-referrer"
             />
           )}
-          <h1 className="text-2xl font-bold text-white">{page.title}</h1>
-          <div className="mt-1 text-xs text-white/55">@{streamer.twitch_login}</div>
-          <p className="mt-4 text-sm text-white/75">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">{page.title}</h1>
+          <div className="mt-1 text-xs text-[var(--ink-muted)]">@{streamer.twitch_login}</div>
+          <p className="mt-4 text-sm text-[var(--ink-secondary)]">
             {mobileMode
               ? "Стример вышел из сети. Номер карты сейчас недоступен."
-              : "Стример сейчас не в сети - загляните во время трансляции."}
+              : "Стример сейчас не в сети — загляните во время трансляции."}
           </p>
           <div className="mt-6 flex flex-col items-center gap-2.5">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="btn-brand rounded-xl px-5 py-2.5 text-sm font-semibold"
+              className="btn-primary px-5 py-2.5 text-sm"
             >
               Обновить страницу
             </button>
-            <Link
-              href="/"
-              className="rounded-xl border border-white/15 bg-white/5 px-5 py-2 text-sm text-white/75 transition hover:text-white"
-            >
+            <Link href="/" className="btn-secondary px-5 py-2 text-sm">
               На главную DiDonate
             </Link>
           </div>
@@ -155,15 +152,12 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
   if (methods.length === 0) {
     return (
       <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-5 py-16 text-center">
-        <div className="glass-card w-full rounded-3xl p-8">
-          <h1 className="text-2xl font-bold text-white">{page.title}</h1>
-          <p className="mt-3 text-sm text-white/65">
+        <div className="surface w-full p-8">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">{page.title}</h1>
+          <p className="mt-3 text-sm text-[var(--ink-secondary)]">
             Стример {streamer.display_name} ещё не добавил активные банковские карты.
           </p>
-          <Link
-            href="/"
-            className="mt-6 inline-block rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm text-white/80 hover:text-white"
-          >
+          <Link href="/" className="btn-secondary mt-6 px-5 py-2.5 text-sm">
             На главную DiDonate
           </Link>
         </div>
@@ -174,7 +168,7 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
   if (mobileMode && activeMethod) {
     return (
       <main className="mx-auto min-h-screen w-full max-w-md px-4 py-6">
-        <div className="glass-card rounded-3xl p-5 shadow-2xl">
+        <div className="surface p-5">
           <div className="mb-5 flex items-center gap-3">
             {streamer.avatar_url && (
               <img
@@ -186,68 +180,72 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
               />
             )}
             <div>
-              <div className="text-xs text-white/55">Прямой перевод для</div>
-              <div className="text-lg font-bold text-white">{streamer.display_name}</div>
+              <div className="text-xs text-[var(--ink-muted)]">Прямой перевод для</div>
+              <div className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                {streamer.display_name}
+              </div>
             </div>
           </div>
 
-          <div className="mb-4 flex items-center justify-between rounded-2xl border border-white/10 bg-[#08060f]/60 px-4 py-3">
+          <div className="surface-well mb-4 flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-2.5">
               <span
-                className="h-3.5 w-3.5 rounded-full"
+                className="h-3 w-3 rounded-full"
                 style={{ backgroundColor: activeMethod.accent_color }}
               />
-              <span className="font-semibold text-white">{activeMethod.bank_name}</span>
+              <span className="font-semibold text-[var(--ink-primary)]">
+                {activeMethod.bank_name}
+              </span>
             </div>
-            <span className="rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white/80">
+            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs text-[var(--ink-secondary)]">
               {paymentSystemLabel(activeMethod.payment_system)}
             </span>
           </div>
 
-          <div className="mb-4 rounded-2xl border border-white/10 bg-[#08060f]/75 p-4">
-            <div className="text-xs text-white/55">Номер карты для перевода</div>
-            <div className="mt-1 font-mono text-xl font-bold tracking-wider text-white">
+          <div className="surface-well mb-4 p-4">
+            <div className="text-xs text-[var(--ink-muted)]">Номер карты для перевода</div>
+            <div className="tabular-mono mt-1 text-xl font-bold tracking-wider text-[var(--ink-primary)]">
               {activeMethod.formatted_card}
             </div>
             {activeMethod.recipient_name && (
-              <div className="mt-1.5 text-xs text-[#6ee7b7]">
+              <div className="mt-1.5 text-xs text-[var(--ok)]">
                 Получатель для проверки: <strong>{activeMethod.recipient_name}</strong>
               </div>
             )}
             <button
               type="button"
               onClick={() => void copyText(activeMethod.card_number, "card")}
-              className="mt-3 w-full rounded-xl py-3.5 text-base font-bold text-white shadow-lg transition active:scale-[0.99]"
-              style={{ backgroundColor: copiedCard ? "#10b981" : accent }}
+              className="mt-3 w-full rounded-lg py-3.5 text-sm font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
+              style={{ backgroundColor: copiedCard ? "var(--ok)" : accent }}
             >
-              {copiedCard ? "✓ Номер карты скопирован!" : "1. Скопировать номер карты"}
+              {copiedCard ? "Номер карты скопирован" : "1. Скопировать номер карты"}
             </button>
           </div>
 
-          <div className="mb-4 rounded-2xl border border-white/10 bg-[#08060f]/75 p-4">
-            <div className="text-xs text-white/55">Готовый комментарий к переводу</div>
-            <p className="mt-1.5 break-words font-mono text-sm leading-relaxed text-[#6ee7b7]">
+          <div className="surface-well mb-4 p-4">
+            <div className="text-xs text-[var(--ink-muted)]">Готовый комментарий к переводу</div>
+            <p className="tabular-mono mt-1.5 break-words text-sm leading-relaxed text-[var(--ok)]">
               {comment.text}
             </p>
             <button
               type="button"
               onClick={() => void copyText(comment.text, "comment")}
-              className="mt-3 w-full rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-emerald-500 active:scale-[0.99]"
+              className="mt-3 w-full rounded-lg bg-[var(--ok)] py-3.5 text-sm font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
             >
-              {copiedComment ? "✓ Комментарий скопирован!" : "2. Скопировать комментарий"}
+              {copiedComment ? "Комментарий скопирован" : "2. Скопировать комментарий"}
             </button>
           </div>
 
-          <ol className="mb-4 space-y-1 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/65">
-            <li>1. Нажмите «Скопировать номер карты» и вставьте в приложении банка.</li>
+          <ol className="mb-4 space-y-1 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--ink-secondary)]">
+            <li>1. Скопируйте номер карты и вставьте в приложении банка.</li>
             <li>2. Вернитесь сюда, скопируйте комментарий и вставьте в поле сообщения.</li>
-            <li>3. Отправьте перевод - никаких комиссий сервиса!</li>
+            <li>3. Отправьте перевод — сервис не берёт комиссию.</li>
           </ol>
 
           <button
             type="button"
             onClick={() => setMobileMode(false)}
-            className="w-full rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-medium text-white/80 hover:text-white"
+            className="btn-secondary w-full py-2.5 text-xs"
           >
             Изменить банк, ник или сообщение
           </button>
@@ -258,25 +256,26 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-2.5 text-xs font-semibold text-white/75 transition hover:text-white"
+          className="inline-flex items-center gap-2.5 text-sm font-semibold text-[var(--ink-primary)]"
         >
-          <img src="/logo.png" alt="DiDonate" className="h-7 w-7 rounded-lg" />
-          <span>DiDonate · Прямые донаты без комиссий</span>
+          <img
+            src="/logo.png"
+            alt="DiDonate"
+            className="h-7 w-7 rounded-md border border-[var(--border-subtle)]"
+          />
+          <span>DiDonate</span>
         </Link>
         <div className="flex items-center gap-2">
-          <Link
-            href="/faq"
-            className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/70 transition hover:text-white"
-          >
+          <Link href="/faq" className="btn-secondary px-3 py-1.5 text-xs">
             F.A.Q.
           </Link>
           <button
             type="button"
             onClick={() => setMobileMode(true)}
-            className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/80 transition hover:border-[#f43f8e]/50 hover:text-white"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             Мобильный вид
           </button>
@@ -284,43 +283,36 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
       </div>
 
       {/* Streamer Profile Header */}
-      <section className="glass-card relative mb-6 overflow-hidden rounded-3xl p-6 shadow-xl">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full opacity-25 blur-3xl"
-          style={{ backgroundColor: accent }}
-        />
-        <div className="relative z-10 flex flex-wrap items-center gap-4">
-          {streamer.avatar_url && (
-            <img
-              src={streamer.avatar_url}
-              alt={streamer.display_name}
-              className="h-16 w-16 rounded-full border-2 shadow-lg"
-              style={{ borderColor: accent }}
-              referrerPolicy="no-referrer"
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-white">{page.title}</h1>
-              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                0% комиссия
-              </span>
-            </div>
-            <div className="text-xs text-white/55">@{streamer.twitch_login}</div>
-            {page.description && (
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-white/80">
-                {page.description}
-              </p>
-            )}
+      <section className="surface mb-6 flex flex-wrap items-center gap-4 p-6">
+        {streamer.avatar_url && (
+          <img
+            src={streamer.avatar_url}
+            alt={streamer.display_name}
+            className="h-16 w-16 rounded-full border-2"
+            style={{ borderColor: accent }}
+            referrerPolicy="no-referrer"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-2xl font-bold text-[var(--ink-primary)]">{page.title}</h1>
+            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-0.5 text-xs font-medium text-[var(--ok)]">
+              0% комиссия
+            </span>
           </div>
+          <div className="text-xs text-[var(--ink-muted)]">@{streamer.twitch_login}</div>
+          {page.description && (
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-secondary)]">
+              {page.description}
+            </p>
+          )}
         </div>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="glass-card space-y-5 rounded-3xl p-6 lg:col-span-3">
+        <section className="surface space-y-5 p-6 lg:col-span-3">
           <div>
-            <div className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-white/60">
+            <div className="mb-2.5 text-xs font-semibold text-[var(--ink-secondary)]">
               1. Выберите банк стримера
             </div>
             <div className="flex flex-wrap gap-2">
@@ -331,10 +323,10 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                     key={m.id}
                     type="button"
                     onClick={() => setSelectedMethodId(m.id)}
-                    className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition ${
+                    className={`flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
                       active
-                        ? "border-[#f43f8e]/70 bg-gradient-to-r from-[#ff9a76]/20 via-[#f43f8e]/20 to-[#8b5cf6]/20 text-white shadow-sm"
-                        : "border-white/10 bg-[#08060f]/55 text-white/75 hover:border-white/25 hover:text-white"
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                     }`}
                   >
                     <span
@@ -349,19 +341,21 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
           </div>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs text-white/60">Ваш никнейм (необязательно)</span>
+            <span className="mb-1.5 block text-xs text-[var(--ink-muted)]">
+              Ваш никнейм (необязательно)
+            </span>
             <input
               type="text"
               maxLength={page.max_nick_len || 32}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
               placeholder="Аноним"
-              className="brand-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+              className="field w-full px-3.5 py-2.5 text-sm"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 flex items-center justify-between text-xs text-white/60">
+            <span className="mb-1.5 flex items-center justify-between text-xs text-[var(--ink-muted)]">
               <span>Сообщение стримеру</span>
               <span>Осталось: {comment.remainingForMessage} симв.</span>
             </span>
@@ -370,23 +364,23 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Напишите сообщение для стримера..."
-              className="brand-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+              className="field w-full px-3.5 py-2.5 text-sm"
             />
           </label>
 
           {activeMethod && (
-            <div className="space-y-4 rounded-2xl border border-white/10 bg-gradient-to-br from-[#0d0917]/90 to-[#140e24]/90 p-5">
+            <div className="surface-well space-y-4 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs text-white/55">
-                    Номер карты ({activeMethod.bank_name} ·{" "}
+                  <div className="text-xs text-[var(--ink-muted)]">
+                    Номер карты ({activeMethod.bank_name} /{" "}
                     {paymentSystemLabel(activeMethod.payment_system)})
                   </div>
-                  <div className="mt-1 font-mono text-xl font-bold tracking-wider text-white sm:text-2xl">
+                  <div className="tabular-mono mt-1 text-xl font-bold tracking-wider text-[var(--ink-primary)] sm:text-2xl">
                     {activeMethod.formatted_card}
                   </div>
                   {activeMethod.recipient_name && (
-                    <div className="mt-1 text-xs text-[#6ee7b7]">
+                    <div className="mt-1 text-xs text-[var(--ok)]">
                       Получатель: <strong>{activeMethod.recipient_name}</strong>
                     </div>
                   )}
@@ -394,52 +388,54 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
                 <button
                   type="button"
                   onClick={() => void copyText(activeMethod.card_number, "card")}
-                  className="rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-md transition active:scale-[0.98]"
-                  style={{ backgroundColor: copiedCard ? "#10b981" : accent }}
+                  className="rounded-lg px-4 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
+                  style={{ backgroundColor: copiedCard ? "var(--ok)" : accent }}
                 >
-                  {copiedCard ? "✓ Карта скопирована" : "Копировать карту"}
+                  {copiedCard ? "Карта скопирована" : "Копировать карту"}
                 </button>
               </div>
 
-              <div className="border-t border-white/10 pt-3.5">
-                <div className="mb-1.5 flex items-center justify-between text-xs text-white/55">
+              <div className="border-t border-[var(--border-subtle)] pt-3.5">
+                <div className="mb-1.5 flex items-center justify-between text-xs text-[var(--ink-muted)]">
                   <span>Комментарий к переводу</span>
-                  <span>
+                  <span className="tabular-mono">
                     {comment.charCount} / {comment.maxChars}
                     {comment.truncated ? " (обрезано)" : ""}
                   </span>
                 </div>
-                <p className="break-words font-mono text-sm text-[#6ee7b7]">{comment.text}</p>
+                <p className="tabular-mono break-words text-sm text-[var(--ok)]">{comment.text}</p>
                 <div className="mt-3 flex justify-end">
                   <button
                     type="button"
                     onClick={() => void copyText(comment.text, "comment")}
-                    className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-500"
+                    className="rounded-lg bg-[var(--ok)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] transition-opacity hover:opacity-95"
                   >
-                    {copiedComment ? "✓ Комментарий скопирован" : "Копировать комментарий"}
+                    {copiedComment ? "Комментарий скопирован" : "Копировать комментарий"}
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          <div className="rounded-2xl border border-[#ff9a76]/25 bg-[#ff9a76]/10 p-3.5 text-xs leading-relaxed text-[#ffd7c4]">
+          <p className="border-t border-[var(--border-subtle)] pt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
             Совет: если у вас есть карта того же банка ({activeMethod?.short_name}), переводите с
-            неё - внутри одного банка комментарий доходит на 100%. При переводе по номеру карты из
-            другого банка многие банки технически не передают текст сообщения.
-          </div>
+            неё — внутри одного банка комментарий доходит всегда. При межбанковском переводе по
+            номеру карты многие банки не передают текст сообщения.
+          </p>
         </section>
 
-        <aside className="glass-card flex flex-col items-center justify-between rounded-3xl p-6 text-center lg:col-span-2">
+        <aside className="surface flex flex-col items-center justify-between p-6 text-center lg:col-span-2">
           <div>
-            <h2 className="text-base font-bold text-white">Оплата с телефона по QR</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-white/65">
-              Отсканируйте камерой телефона - откроется экран с готовыми кнопками копирования карты
+            <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+              Оплата с телефона по QR
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Отсканируйте камерой телефона — откроется экран с готовыми кнопками копирования карты
               и комментария. Ник и текст остаются в браузере и не отправляются на сервер.
             </p>
           </div>
 
-          <div className="my-6 rounded-2xl bg-white p-3.5 shadow-xl shadow-[#f43f8e]/15">
+          <div className="my-6 rounded-xl bg-white p-3">
             {qrDataUrl ? (
               <img src={qrDataUrl} alt="QR-код для телефона" className="h-56 w-56" />
             ) : (
@@ -449,11 +445,13 @@ export function DonatePageClient({ data }: DonatePageClientProps) {
             )}
           </div>
 
-          <div className="w-full rounded-2xl border border-white/10 bg-[#08060f]/60 p-3.5 text-left text-xs text-white/70">
-            <div className="font-semibold text-white">Как это работает на телефоне:</div>
-            <div className="mt-1.5 space-y-0.5">
+          <div className="w-full border-t border-[var(--border-subtle)] pt-3.5 text-left text-xs text-[var(--ink-secondary)]">
+            <div className="font-semibold text-[var(--ink-primary)]">
+              Как это работает на телефоне:
+            </div>
+            <div className="mt-1.5 space-y-1">
               <div>1. Наведите камеру на QR-код</div>
-              <div>2. В одно нажатие скопируйте номер карты</div>
+              <div>2. Скопируйте номер карты в одно касание</div>
               <div>3. Скопируйте комментарий и вставьте в банке</div>
             </div>
           </div>

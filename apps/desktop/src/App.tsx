@@ -1057,7 +1057,7 @@ export default function App() {
             style={{ width: "100%" }}
             onClick={() => void invoke("open_site", { path: "/faq" })}
           >
-            F.A.Q. и помощь ↗
+            F.A.Q. и помощь
           </button>
         </div>
       </aside>
@@ -1115,7 +1115,7 @@ export default function App() {
                         disabled={accountBusy}
                         onClick={() => void invoke("open_site", { path: "/dashboard" })}
                       >
-                        Кабинет на сайте ↗
+                        Кабинет на сайте
                       </button>
                       <button className="btn secondary" disabled={accountBusy} onClick={handleLogout}>
                         Выйти
@@ -2752,7 +2752,7 @@ export default function App() {
                   className="btn secondary small"
                   onClick={() => void invoke("open_site", { path: "/faq" })}
                 >
-                  Открыть F.A.Q. на сайте ↗
+                  Открыть F.A.Q. на сайте
                 </button>
               </div>
               <div className="list">
