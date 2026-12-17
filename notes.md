@@ -200,6 +200,20 @@
   - `apps/desktop/src/App.tsx`: вкладка «DonationAlerts и API» с честной подсказкой про `custom_alert`, формами DA/Webhook/Twitch Chat, документацией локального API и логом `forward_deliveries`.
   - В `ROADMAP.md` отмечены пункты `5.1`–`5.4`.
 
+---
+
+## 2026-12-17 — Завершение Фазы 6: Монитор сети, Мастер запуска, аудит безопасности, бэкапы и релизный конвейер
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - `apps/desktop/src/App.tsx` и `main.rs`: добавлена вкладка «Безопасность и Мастер» (3-шаговый Onboarding с проверкой OBS/тестовым алертом и «Монитор сетевых подключений» на базе `security_network_log`).
+  - `apps/desktop/src-tauri/src/obs_server.rs`: добавлены тесты на защиту от path traversal `/media/..%2Fsecret.png` и отклонение неверного Bearer-токена.
+  - `docs/08-SECURITY-AUDIT-CHECKLIST.md`: зафиксирован чек-лист внутреннего аудита безопасности `v1.0`.
+  - `infra/scripts/backup-postgres.sh`, `infra/scripts/rotate-sessions.sh`, `infra/README.md`: добавлены скрипты ежедневного бэкапа PostgreSQL (с хранением 14 дней) и очистки истёкших сессий/OAuth-токенов.
+  - `.github/workflows/release.yml` и `docs/USER-GUIDE.md`: добавлен release workflow для Windows (`NSIS`/`MSI` по тегам `v*`) и руководство пользователя (включая настройку OBS, банков и рекомендации по 115-ФЗ).
+  - В `ROADMAP.md` отмечены пункты `6.1`–`6.4` (все фазы `0`–`6` реализованы в коде; требуется финальный `git push origin main` для прогона CI на GitHub Actions).
+
+
 
 
 

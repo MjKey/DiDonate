@@ -103,7 +103,14 @@ interface FingerprintCheck {
   warning: string | null;
 }
 
-type Tab = "account" | "core" | "banks" | "obs" | "integrations";
+type Tab = "account" | "core" | "banks" | "obs" | "integrations" | "security";
+
+interface NetworkAuditEntry {
+  timestamp: string;
+  host: string;
+  category: string;
+  allowed: boolean;
+}
 
 interface ObsStatus {
   url: string | null;
@@ -480,6 +487,24 @@ export default function App() {
     "Спасибо, {donor}, за поддержку на {amount} {currency}!"
   );
   const [tcToken, setTcToken] = useState("");
+  const [netLog, setNetLog] = useState<NetworkAuditEntry[]>([]);
+  const [secNotice, setSecNotice] = useState<string | null>(null);
+  const [secError, setSecError] = useState<string | null>(null);
+
+  async function refreshSecurityTab() {
+    try {
+      const [entries, status, bState] = await Promise.all([
+        invoke<NetworkAuditEntry[]>("security_network_log"),
+        invoke<ObsStatus>("obs_status"),
+        invoke<BanksDashboardState>("banks_get_status"),
+      ]);
+      setNetLog(entries);
+      setObsStatus(status);
+      setBanksDash(bState);
+    } catch (err) {
+      setSecError(String(err));
+    }
+  }
 
   async function refreshIntegrations() {
     try {
@@ -590,6 +615,11 @@ export default function App() {
   useEffect(() => {
     if (tab !== "integrations") return;
     void refreshIntegrations();
+  }, [tab]);
+
+  useEffect(() => {
+    if (tab !== "security") return;
+    void refreshSecurityTab();
   }, [tab]);
 
   useEffect(() => {
@@ -1012,6 +1042,12 @@ export default function App() {
           onClick={() => setTab("integrations")}
         >
           DonationAlerts и API
+        </button>
+        <button
+          className={`nav-btn ${tab === "security" ? "active" : ""}`}
+          onClick={() => setTab("security")}
+        >
+          Безопасность и Мастер
         </button>
       </aside>
 
@@ -2793,18 +2829,130 @@ export default function App() {
           </>
         )}
 
-        {tab !== "account" &&
-          tab !== "core" &&
-          tab !== "obs" &&
-          tab !== "banks" &&
-          tab !== "integrations" && (
-          <div className="card">
-            <h2 style={{ marginTop: 0 }}>Раздел в дорожной карте</h2>
-            <p style={{ color: "#94a3b8" }}>
-              Этот модуль запланирован по ROADMAP.md (Фазы 2–5): локальная БД SQLCipher, OBS-сервер,
-              изолированный WebView2 мониторинг банков (Т-Банк, Сбербанк, Альфа-Банк) и мост DonationAlerts.
-            </p>
-          </div>
+        {tab === "security" && (
+          <>
+            <div className="card">
+              <span className="badge">Фаза 6 · Мастер запуска и аудит сети</span>
+              <h2 style={{ margin: "12px 0 6px" }}>Мастер первого запуска и монитор сети</h2>
+              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
+                Проверьте готовность всех подсистем и контролируйте домены, к которым обращается
+                приложение.
+              </p>
+            </div>
+
+            {secError && <div className="msg-box error">{secError}</div>}
+            {secNotice && <div className="msg-box ok">{secNotice}</div>}
+
+            <div className="card">
+              <h3 className="section-title">Чек-лист первого запуска</h3>
+              <div className="list">
+                <div className="list-item">
+                  <div>
+                    <strong>1. Аккаунт Twitch и режим хранения карт</strong>
+                    <div className="muted">
+                      {account?.authenticated
+                        ? `Авторизован (${account.profile?.user.twitch_login ?? "OK"})`
+                        : "Не авторизован"}
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <span className={`pill ${account?.authenticated ? "on" : "off"}`}>
+                      {account?.authenticated ? "Готово" : "Ожидает"}
+                    </span>
+                    <button className="btn secondary small" onClick={() => setTab("account")}>
+                      Открыть
+                    </button>
+                  </div>
+                </div>
+
+                <div className="list-item">
+                  <div>
+                    <strong>2. Локальный OBS-сервер (127.0.0.1:39110)</strong>
+                    <div className="muted">
+                      {obsStatus?.url ? "Запущен с 256-bit токеном" : "Не запущен"}
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <span className={`pill ${obsStatus?.url ? "on" : "off"}`}>
+                      {obsStatus?.url ? "Готово" : "Ошибка"}
+                    </span>
+                    <button
+                      className="btn small"
+                      onClick={() => {
+                        setSecError(null);
+                        setSecNotice(null);
+                        void invoke("alert_test_donation", {
+                          input: {
+                            donor_name: "OnboardingTest",
+                            amount_minor: 50000,
+                            currency: "RUB",
+                            message: "Проверка OBS из мастера запуска!",
+                            bank_code: "tbank",
+                          },
+                        })
+                          .then(() =>
+                            setSecNotice("Тестовый алерт отправлен в OBS и сохранён в БД.")
+                          )
+                          .catch((err) => setSecError(String(err)));
+                      }}
+                    >
+                      Тестовый алерт
+                    </button>
+                  </div>
+                </div>
+
+                <div className="list-item">
+                  <div>
+                    <strong>3. Мониторинг банков и Stream-Safe защита</strong>
+                    <div className="muted">
+                      Активных мониторингов:{" "}
+                      {(banksDash?.banks ?? []).filter((b) => b.state === "monitoring").length}
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <span
+                      className={`pill ${
+                        (banksDash?.banks ?? []).some((b) => b.state === "monitoring") ? "on" : "off"
+                      }`}
+                    >
+                      {(banksDash?.banks ?? []).some((b) => b.state === "monitoring")
+                        ? "Активен"
+                        : "Не подключён"}
+                    </span>
+                    <button className="btn secondary small" onClick={() => setTab("banks")}>
+                      Настроить
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="row-between">
+                <h3 className="section-title">Монитор сетевых подключений ({netLog.length})</h3>
+                <button
+                  className="btn secondary small"
+                  onClick={() => void refreshSecurityTab()}
+                >
+                  Обновить
+                </button>
+              </div>
+              <div className="list">
+                {netLog.map((entry, idx) => (
+                  <div className="list-item" key={`${entry.timestamp}-${idx}`}>
+                    <div>
+                      <strong>{entry.host}</strong> ·{" "}
+                      <span className="pill off">{entry.category}</span>
+                      <div className="muted">{formatDate(entry.timestamp)}</div>
+                    </div>
+                    <span className={`pill ${entry.allowed ? "on" : "off"}`}>
+                      {entry.allowed ? "Разрешён" : "Заблокирован"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
         )}
       </main>
     </div>

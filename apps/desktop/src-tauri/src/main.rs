@@ -94,6 +94,15 @@ impl AppState {
         ));
         let banks = Arc::new(BankManager::new(&db));
         let network_audit = Arc::new(NetworkAuditLog::default());
+        let api_host = api
+            .base_url()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .split('/')
+            .next()
+            .unwrap_or("di.mjkey.ru");
+        network_audit.record(api_host, "api", true);
+        network_audit.record("127.0.0.1:39110", "obs_local", true);
         let forwarder = Arc::new(ForwarderRuntime::default());
         Ok(Self {
             api,

@@ -395,6 +395,25 @@ mod tests {
                 .status(),
             StatusCode::OK
         );
+        assert_eq!(
+            client
+                .get(format!("{base}/api/v1/donations"))
+                .header(header::AUTHORIZATION, "Bearer wrong")
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        let traversal_status = client
+            .get(format!("{base}/media/..%2Fsecret.png?token=secret"))
+            .send()
+            .await
+            .unwrap()
+            .status();
+        assert!(
+            traversal_status == StatusCode::BAD_REQUEST || traversal_status == StatusCode::NOT_FOUND
+        );
         let url = format!("{base}/widgets/alert?token=secret");
         assert_eq!(
             client
