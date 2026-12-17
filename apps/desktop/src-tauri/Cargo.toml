@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 axum.workspace = true
 bank-adapters = { path = "../../../crates/bank-adapters" }
+base64.workspace = true
 chrono.workspace = true
 donate-core = { path = "../../../crates/donate-core" }
 futures-util = "0.3"
@@ -30,4 +31,4 @@ tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

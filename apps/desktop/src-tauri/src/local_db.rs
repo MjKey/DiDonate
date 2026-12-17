@@ -180,6 +180,57 @@ fn row_to_donation(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredDonation> 
     })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModerationRuleRecord {
+    pub id: String,
+    pub rule_type: String,
+    pub pattern: String,
+    pub action: String,
+    pub is_enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertVariationRecord {
+    pub id: String,
+    pub widget_id: String,
+    pub priority: i32,
+    pub condition_type: String,
+    pub condition_value_json: String,
+    pub config_json: String,
+    pub is_enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DonationGoalRecord {
+    pub id: String,
+    pub title: String,
+    pub target_minor: i64,
+    pub current_minor: i64,
+    pub manual_offset_minor: i64,
+    pub currency: String,
+    pub starts_at: Option<String>,
+    pub ends_at: Option<String>,
+    pub style_json: String,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TopDonor {
+    pub donor_name: String,
+    pub total_minor: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatsSummary {
+    pub last_donor: Option<String>,
+    pub last_amount_minor: Option<i64>,
+    pub last_currency: String,
+    pub total_amount_minor: i64,
+    pub donations_count: i64,
+    pub top_donors: Vec<TopDonor>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 struct FingerprintCard {
     bank_code: String,
@@ -444,6 +495,358 @@ impl LocalDb {
             )
             .map_err(|err| err.to_string())?;
         Ok(())
+    }
+
+    pub fn list_pending_moderation_donations(&self) -> Result<Vec<StoredDonation>, String> {
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, dedup_key, bank_code, amount_minor, currency, donor_name, message,
+                        raw_comment, is_anonymous, is_test, moderation_status, alert_status,
+                        received_at, created_at
+                 FROM donations
+                 WHERE moderation_status = 'pending'
+                 ORDER BY created_at ASC, rowid ASC
+                 LIMIT 100",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map([], row_to_donation)
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn update_donation_moderation(
+        &self,
+        id: &str,
+        moderation_status: &str,
+        alert_status: &str,
+        new_message: Option<Option<&str>>,
+    ) -> Result<(), String> {
+        let conn = self.lock();
+        match new_message {
+            Some(msg) => conn
+                .execute(
+                    "UPDATE donations
+                     SET moderation_status = ?2, alert_status = ?3, message = ?4
+                     WHERE id = ?1",
+                    params![id, moderation_status, alert_status, msg],
+                )
+                .map_err(|err| err.to_string())?,
+            None => conn
+                .execute(
+                    "UPDATE donations
+                     SET moderation_status = ?2, alert_status = ?3
+                     WHERE id = ?1",
+                    params![id, moderation_status, alert_status],
+                )
+                .map_err(|err| err.to_string())?,
+        };
+        Ok(())
+    }
+
+    pub fn list_moderation_rules(&self) -> Result<Vec<ModerationRuleRecord>, String> {
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, rule_type, pattern, action, is_enabled
+                 FROM moderation_rules
+                 ORDER BY rule_type ASC, pattern ASC",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ModerationRuleRecord {
+                    id: row.get(0)?,
+                    rule_type: row.get(1)?,
+                    pattern: row.get(2)?,
+                    action: row.get(3)?,
+                    is_enabled: row.get::<_, i64>(4)? != 0,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn upsert_moderation_rule(&self, rule: &ModerationRuleRecord) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "INSERT INTO moderation_rules (id, rule_type, pattern, action, is_enabled)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(id) DO UPDATE SET
+                   rule_type = excluded.rule_type,
+                   pattern = excluded.pattern,
+                   action = excluded.action,
+                   is_enabled = excluded.is_enabled",
+                params![
+                    rule.id,
+                    rule.rule_type,
+                    rule.pattern,
+                    rule.action,
+                    i64::from(rule.is_enabled),
+                ],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn delete_moderation_rule(&self, id: &str) -> Result<(), String> {
+        self.lock()
+            .execute("DELETE FROM moderation_rules WHERE id = ?1", params![id])
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_alert_variations(&self) -> Result<Vec<AlertVariationRecord>, String> {
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, widget_id, priority, condition_type,
+                        condition_value_json, config_json, is_enabled
+                 FROM alert_variations
+                 ORDER BY priority ASC, id ASC",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(AlertVariationRecord {
+                    id: row.get(0)?,
+                    widget_id: row.get(1)?,
+                    priority: row.get(2)?,
+                    condition_type: row.get(3)?,
+                    condition_value_json: row.get(4)?,
+                    config_json: row.get(5)?,
+                    is_enabled: row.get::<_, i64>(6)? != 0,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn upsert_alert_variation(&self, var: &AlertVariationRecord) -> Result<(), String> {
+        let conn = self.lock();
+        let now = chrono::Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT OR IGNORE INTO widgets
+             (id, widget_type, name, config_json, is_enabled, updated_at)
+             VALUES (?1, 'alertbox', 'Default AlertBox', '{}', 1, ?2)",
+            params![var.widget_id, now],
+        )
+        .map_err(|err| err.to_string())?;
+        conn.execute(
+            "INSERT INTO alert_variations (
+                id, widget_id, priority, condition_type,
+                condition_value_json, config_json, is_enabled
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET
+               priority = excluded.priority,
+               condition_type = excluded.condition_type,
+               condition_value_json = excluded.condition_value_json,
+               config_json = excluded.config_json,
+               is_enabled = excluded.is_enabled",
+            params![
+                var.id,
+                var.widget_id,
+                var.priority,
+                var.condition_type,
+                var.condition_value_json,
+                var.config_json,
+                i64::from(var.is_enabled),
+            ],
+        )
+        .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn delete_alert_variation(&self, id: &str) -> Result<(), String> {
+        self.lock()
+            .execute("DELETE FROM alert_variations WHERE id = ?1", params![id])
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_donation_goals(&self) -> Result<Vec<DonationGoalRecord>, String> {
+        let conn = self.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, title, target_minor, current_minor, manual_offset_minor,
+                        currency, starts_at, ends_at, style_json, is_active
+                 FROM donation_goals
+                 ORDER BY is_active DESC, rowid DESC",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(DonationGoalRecord {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    target_minor: row.get(2)?,
+                    current_minor: row.get(3)?,
+                    manual_offset_minor: row.get(4)?,
+                    currency: row.get(5)?,
+                    starts_at: row.get(6)?,
+                    ends_at: row.get(7)?,
+                    style_json: row.get(8)?,
+                    is_active: row.get::<_, i64>(9)? != 0,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|err| err.to_string())?);
+        }
+        Ok(items)
+    }
+
+    pub fn upsert_donation_goal(&self, goal: &DonationGoalRecord) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "INSERT INTO donation_goals (
+                    id, title, target_minor, current_minor, manual_offset_minor,
+                    currency, starts_at, ends_at, style_json, is_active
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                 ON CONFLICT(id) DO UPDATE SET
+                   title = excluded.title,
+                   target_minor = excluded.target_minor,
+                   manual_offset_minor = excluded.manual_offset_minor,
+                   currency = excluded.currency,
+                   starts_at = excluded.starts_at,
+                   ends_at = excluded.ends_at,
+                   style_json = excluded.style_json,
+                   is_active = excluded.is_active",
+                params![
+                    goal.id,
+                    goal.title,
+                    goal.target_minor,
+                    goal.current_minor,
+                    goal.manual_offset_minor,
+                    goal.currency,
+                    goal.starts_at,
+                    goal.ends_at,
+                    goal.style_json,
+                    i64::from(goal.is_active),
+                ],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn adjust_donation_goal_offset(&self, id: &str, delta_minor: i64) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "UPDATE donation_goals
+                 SET manual_offset_minor = manual_offset_minor + ?2
+                 WHERE id = ?1",
+                params![id, delta_minor],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn reset_donation_goal(&self, id: &str) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "UPDATE donation_goals
+                 SET current_minor = 0, manual_offset_minor = 0
+                 WHERE id = ?1",
+                params![id],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn delete_donation_goal(&self, id: &str) -> Result<(), String> {
+        self.lock()
+            .execute("DELETE FROM donation_goals WHERE id = ?1", params![id])
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn add_donation_to_active_goals(&self, amount_minor: i64) -> Result<(), String> {
+        self.lock()
+            .execute(
+                "UPDATE donation_goals
+                 SET current_minor = current_minor + ?1
+                 WHERE is_active = 1",
+                params![amount_minor.max(0)],
+            )
+            .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn stats_summary(&self) -> Result<StatsSummary, String> {
+        let conn = self.lock();
+        let last: Option<(Option<String>, i64, String)> = conn
+            .query_row(
+                "SELECT donor_name, amount_minor, currency
+                 FROM donations
+                 WHERE moderation_status = 'approved'
+                 ORDER BY created_at DESC, rowid DESC
+                 LIMIT 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()
+            .map_err(|err| err.to_string())?;
+
+        let (total_amount_minor, donations_count): (i64, i64) = conn
+            .query_row(
+                "SELECT COALESCE(SUM(amount_minor), 0), COUNT(*)
+                 FROM donations
+                 WHERE moderation_status = 'approved'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(|err| err.to_string())?;
+
+        let mut stmt = conn
+            .prepare(
+                "SELECT COALESCE(NULLIF(TRIM(donor_name), ''), 'Аноним') AS name,
+                        SUM(amount_minor) AS total,
+                        COUNT(*) AS cnt
+                 FROM donations
+                 WHERE moderation_status = 'approved'
+                 GROUP BY name
+                 ORDER BY total DESC
+                 LIMIT 5",
+            )
+            .map_err(|err| err.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(TopDonor {
+                    donor_name: row.get(0)?,
+                    total_minor: row.get(1)?,
+                    count: row.get(2)?,
+                })
+            })
+            .map_err(|err| err.to_string())?;
+        let mut top_donors = Vec::new();
+        for row in rows {
+            top_donors.push(row.map_err(|err| err.to_string())?);
+        }
+
+        Ok(StatsSummary {
+            last_donor: last.as_ref().and_then(|(d, _, _)| d.clone()),
+            last_amount_minor: last.as_ref().map(|(_, a, _)| *a),
+            last_currency: last
+                .map(|(_, _, c)| c)
+                .unwrap_or_else(|| "RUB".to_owned()),
+            total_amount_minor,
+            donations_count,
+            top_donors,
+        })
     }
 }
 

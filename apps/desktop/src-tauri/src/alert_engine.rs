@@ -13,6 +13,8 @@ use tokio::time::interval;
 use uuid::Uuid;
 
 use crate::local_db::{LocalDb, StoredDonation};
+use crate::tts::TtsRuntime;
+use crate::widgets::{self, AlertVariationConfig};
 use crate::AppState;
 
 pub const DEFAULT_ALERT_DURATION: Duration = Duration::from_secs(8);
@@ -48,6 +50,8 @@ struct QueueInner {
     paused: bool,
     current: Option<QueuedAlert>,
     current_started_at: Option<Instant>,
+    current_duration: Duration,
+    seen_any_in_session: bool,
     pending: VecDeque<QueuedAlert>,
 }
 
@@ -58,12 +62,18 @@ pub struct AlertQueue {
     inner: Arc<Mutex<QueueInner>>,
     obs_sender: broadcast::Sender<String>,
     db: Option<Arc<LocalDb>>,
+    tts: Option<Arc<TtsRuntime>>,
     alert_duration: Duration,
+    allow_variation_duration: bool,
 }
 
 impl AlertQueue {
-    pub fn new(obs_sender: broadcast::Sender<String>, db: Option<Arc<LocalDb>>) -> Self {
-        Self::with_duration(obs_sender, db, DEFAULT_ALERT_DURATION)
+    pub fn new(
+        obs_sender: broadcast::Sender<String>,
+        db: Option<Arc<LocalDb>>,
+        tts: Option<Arc<TtsRuntime>>,
+    ) -> Self {
+        Self::create(obs_sender, db, tts, DEFAULT_ALERT_DURATION, true)
     }
 
     pub fn with_duration(
@@ -71,11 +81,23 @@ impl AlertQueue {
         db: Option<Arc<LocalDb>>,
         alert_duration: Duration,
     ) -> Self {
+        Self::create(obs_sender, db, None, alert_duration, false)
+    }
+
+    fn create(
+        obs_sender: broadcast::Sender<String>,
+        db: Option<Arc<LocalDb>>,
+        tts: Option<Arc<TtsRuntime>>,
+        alert_duration: Duration,
+        allow_variation_duration: bool,
+    ) -> Self {
         let (sender, receiver) = mpsc::unbounded_channel();
         let inner = Arc::new(Mutex::new(QueueInner {
             paused: false,
             current: None,
             current_started_at: None,
+            current_duration: alert_duration,
+            seen_any_in_session: false,
             pending: VecDeque::new(),
         }));
         Self {
@@ -84,7 +106,9 @@ impl AlertQueue {
             inner,
             obs_sender,
             db,
+            tts,
             alert_duration,
+            allow_variation_duration,
         }
     }
 
@@ -95,13 +119,17 @@ impl AlertQueue {
         let inner = self.inner.clone();
         let obs_sender = self.obs_sender.clone();
         let db = self.db.clone();
+        let tts = self.tts.clone();
         let alert_duration = self.alert_duration;
+        let allow_var = self.allow_variation_duration;
         tauri::async_runtime::spawn(Self::run_loop(
             inner,
             receiver,
             obs_sender,
             db,
+            tts,
             alert_duration,
+            allow_var,
         ));
     }
 
@@ -113,8 +141,18 @@ impl AlertQueue {
         let inner = self.inner.clone();
         let obs_sender = self.obs_sender.clone();
         let db = self.db.clone();
+        let tts = self.tts.clone();
         let alert_duration = self.alert_duration;
-        tokio::spawn(Self::run_loop(inner, receiver, obs_sender, db, alert_duration));
+        let allow_var = self.allow_variation_duration;
+        tokio::spawn(Self::run_loop(
+            inner,
+            receiver,
+            obs_sender,
+            db,
+            tts,
+            alert_duration,
+            allow_var,
+        ));
     }
 
     pub fn push(&self, donation: NormalizedDonation) {
@@ -150,7 +188,7 @@ impl AlertQueue {
             paused: guard.paused,
             current: guard.current.clone(),
             pending: guard.pending.iter().cloned().collect(),
-            duration_ms: self.alert_duration.as_millis() as u64,
+            duration_ms: guard.current_duration.as_millis() as u64,
         }
     }
 
@@ -159,7 +197,9 @@ impl AlertQueue {
         mut receiver: mpsc::UnboundedReceiver<AlertQueueAction>,
         obs_sender: broadcast::Sender<String>,
         db: Option<Arc<LocalDb>>,
+        tts: Option<Arc<TtsRuntime>>,
         alert_duration: Duration,
+        allow_var_duration: bool,
     ) {
         let mut tick = interval(Duration::from_millis(100));
         loop {
@@ -171,13 +211,22 @@ impl AlertQueue {
                             action,
                             &obs_sender,
                             db.as_deref(),
+                            tts.as_deref(),
                             alert_duration,
+                            allow_var_duration,
                         ),
                         None => break,
                     }
                 }
                 _ = tick.tick() => {
-                    Self::tick_queue(&inner, &obs_sender, db.as_deref(), alert_duration);
+                    Self::tick_queue(
+                        &inner,
+                        &obs_sender,
+                        db.as_deref(),
+                        tts.as_deref(),
+                        alert_duration,
+                        allow_var_duration,
+                    );
                 }
             }
         }
@@ -188,7 +237,9 @@ impl AlertQueue {
         action: AlertQueueAction,
         obs_sender: &broadcast::Sender<String>,
         db: Option<&LocalDb>,
+        tts: Option<&TtsRuntime>,
         alert_duration: Duration,
+        allow_var_duration: bool,
     ) {
         match action {
             AlertQueueAction::Skip => {
@@ -200,6 +251,9 @@ impl AlertQueue {
                 if let Some(alert) = skipped {
                     if let Some(db) = db {
                         let _ = db.update_donation_alert_status(&alert.donation.id, "skipped");
+                    }
+                    if let Some(tts) = tts {
+                        tts.stop();
                     }
                     let payload = serde_json::json!({ "type": "skip" });
                     let _ = obs_sender.send(payload.to_string());
@@ -232,7 +286,20 @@ impl AlertQueue {
                     }
                 };
                 if let Some(alert) = retried {
-                    Self::broadcast_alert(&alert, obs_sender, alert_duration);
+                    let variation = Self::pick_variation(&alert, db, false);
+                    let dur = Self::effective_duration(
+                        &variation,
+                        alert_duration,
+                        allow_var_duration,
+                    );
+                    Self::broadcast_alert(&alert, &variation, obs_sender, dur);
+                    if let Some(tts) = tts {
+                        tts.speak_if_eligible(
+                            alert.donation.amount_minor,
+                            alert.donation.donor_name.as_deref(),
+                            alert.donation.message.as_deref(),
+                        );
+                    }
                 }
             }
         }
@@ -242,13 +309,16 @@ impl AlertQueue {
         inner: &Arc<Mutex<QueueInner>>,
         obs_sender: &broadcast::Sender<String>,
         db: Option<&LocalDb>,
+        tts: Option<&TtsRuntime>,
         alert_duration: Duration,
+        allow_var_duration: bool,
     ) {
         let finished = {
             let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+            let dur = guard.current_duration;
             let expired = guard
                 .current_started_at
-                .is_some_and(|started| started.elapsed() >= alert_duration);
+                .is_some_and(|started| started.elapsed() >= dur);
             if expired {
                 guard.current_started_at = None;
                 guard.current.take()
@@ -266,9 +336,11 @@ impl AlertQueue {
             let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
             if !guard.paused && guard.current.is_none() {
                 if let Some(alert) = guard.pending.pop_front() {
+                    let is_first = !guard.seen_any_in_session;
+                    guard.seen_any_in_session = true;
                     guard.current = Some(alert.clone());
                     guard.current_started_at = Some(Instant::now());
-                    Some(alert)
+                    Some((alert, is_first))
                 } else {
                     None
                 }
@@ -276,30 +348,96 @@ impl AlertQueue {
                 None
             }
         };
-        if let Some(alert) = next {
+        if let Some((alert, is_first)) = next {
+            let variation = Self::pick_variation(&alert, db, is_first);
+            let dur = Self::effective_duration(&variation, alert_duration, allow_var_duration);
+            {
+                let mut guard = inner.lock().unwrap_or_else(|e| e.into_inner());
+                guard.current_duration = dur;
+            }
             if let Some(db) = db {
                 let _ = db.update_donation_alert_status(&alert.donation.id, "showing");
+                let _ = widgets::export_stream_labels(db);
+                widgets::broadcast_goal_and_stats(db, obs_sender);
             }
-            Self::broadcast_alert(&alert, obs_sender, alert_duration);
+            Self::broadcast_alert(&alert, &variation, obs_sender, dur);
+            if let Some(tts) = tts {
+                tts.speak_if_eligible(
+                    alert.donation.amount_minor,
+                    alert.donation.donor_name.as_deref(),
+                    alert.donation.message.as_deref(),
+                );
+            }
+        }
+    }
+
+    fn pick_variation(
+        alert: &QueuedAlert,
+        db: Option<&LocalDb>,
+        is_first: bool,
+    ) -> AlertVariationConfig {
+        let Some(db) = db else {
+            return AlertVariationConfig::default();
+        };
+        let records = db.list_alert_variations().unwrap_or_default();
+        if records.is_empty() {
+            return AlertVariationConfig::default();
+        }
+        widgets::select_variation(
+            &records,
+            alert.donation.amount_minor,
+            alert.donation.bank_code.as_str(),
+            is_first,
+        )
+    }
+
+    fn effective_duration(
+        variation: &AlertVariationConfig,
+        fallback: Duration,
+        allow_variation_duration: bool,
+    ) -> Duration {
+        if allow_variation_duration && variation.duration_ms >= 2000 {
+            Duration::from_millis(variation.duration_ms.clamp(2000, 30_000))
+        } else {
+            fallback
         }
     }
 
     fn broadcast_alert(
         alert: &QueuedAlert,
+        variation: &AlertVariationConfig,
         obs_sender: &broadcast::Sender<String>,
         alert_duration: Duration,
     ) {
+        let donor = alert.donation.donor_name.as_deref().unwrap_or("Аноним");
+        let amount_formatted = format_amount(alert.donation.amount_minor, &alert.donation.currency);
+        let message = alert.donation.message.as_deref().unwrap_or("");
+        let rendered_custom_html = variation
+            .custom_html
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|tpl| {
+                widgets::render_custom_template(
+                    tpl,
+                    donor,
+                    &format!("{}", alert.donation.amount_minor / 100),
+                    &alert.donation.currency,
+                    message,
+                    alert.donation.bank_code.as_str(),
+                )
+            });
+
         let payload = serde_json::json!({
             "type": "donation",
             "payload": {
                 "id": alert.donation.id,
-                "donor_name": alert.donation.donor_name.as_deref().unwrap_or("Аноним"),
-                "amount_formatted": format_amount(
-                    alert.donation.amount_minor,
-                    &alert.donation.currency,
-                ),
-                "message": alert.donation.message.as_deref().unwrap_or(""),
+                "donor_name": donor,
+                "amount_formatted": amount_formatted,
+                "message": message,
                 "duration_ms": alert_duration.as_millis() as u64,
+                "variation": variation,
+                "rendered_custom_html": rendered_custom_html,
             }
         });
         let _ = obs_sender.send(payload.to_string());

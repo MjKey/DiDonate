@@ -107,7 +107,115 @@ type Tab = "account" | "core" | "banks" | "obs" | "integrations";
 
 interface ObsStatus {
   url: string | null;
+  alert_url: string | null;
+  goal_url: string | null;
+  stats_url: string | null;
+  ticker_url: string | null;
   error: string | null;
+}
+
+type ObsSubTab = "queue" | "variations" | "goals" | "tts_mod";
+
+interface AlertVariationConfig {
+  name: string;
+  layout: string;
+  bg_color: string;
+  accent_color: string;
+  text_color: string;
+  font_family: string;
+  animation: string;
+  duration_ms: number;
+  volume: number;
+  image_file: string | null;
+  sound_file: string | null;
+  custom_html: string | null;
+}
+
+interface AlertVariationCondition {
+  exact_amount_minor: number | null;
+  min_amount_minor: number | null;
+  max_amount_minor: number | null;
+  bank_code: string | null;
+}
+
+interface AlertVariationDto {
+  id: string;
+  priority: number;
+  condition_type: string;
+  condition: AlertVariationCondition;
+  config: AlertVariationConfig;
+  is_enabled: boolean;
+}
+
+interface DonationGoalRecord {
+  id: string;
+  title: string;
+  target_minor: number;
+  current_minor: number;
+  manual_offset_minor: number;
+  currency: string;
+  is_active: boolean;
+}
+
+interface TopDonor {
+  donor_name: string;
+  total_minor: number;
+  count: number;
+}
+
+interface StatsSummary {
+  last_donor: string | null;
+  last_amount_minor: number | null;
+  last_currency: string;
+  total_amount_minor: number;
+  donations_count: number;
+  top_donors: TopDonor[];
+}
+
+interface MediaFileInfo {
+  file_id: string;
+  size_bytes: number;
+  mime_type: string;
+}
+
+interface WidgetsDashboardState {
+  variations: AlertVariationDto[];
+  goals: DonationGoalRecord[];
+  stats: StatsSummary;
+  media: MediaFileInfo[];
+}
+
+interface TtsSettings {
+  enabled: boolean;
+  provider: "windows_sapi" | "local_onnx" | "byok_http";
+  min_amount_minor: number;
+  delay_ms: number;
+  max_chars: number;
+  voice: string;
+  rate: number;
+  volume: number;
+  onnx_command: string;
+  byok_url: string;
+}
+
+interface ModerationRuleRecord {
+  id: string;
+  rule_type: string;
+  pattern: string;
+  action: string;
+  is_enabled: boolean;
+}
+
+interface ModerationState {
+  config: { premoderation_enabled: boolean };
+  rules: ModerationRuleRecord[];
+  pending: StoredDonation[];
+}
+
+interface HotkeyBinding {
+  action: string;
+  shortcut: string;
+  description: string;
 }
 
 interface NormalizedDonation {
@@ -285,6 +393,34 @@ export default function App() {
   const [minStreamRub, setMinStreamRub] = useState("50");
   const [maxStreamRub, setMaxStreamRub] = useState("50000");
 
+  const [obsSubTab, setObsSubTab] = useState<ObsSubTab>("queue");
+  const [widgetsDash, setWidgetsDash] = useState<WidgetsDashboardState | null>(null);
+  const [ttsSettings, setTtsSettings] = useState<TtsSettings | null>(null);
+  const [modState, setModState] = useState<ModerationState | null>(null);
+  const [hotkeys, setHotkeys] = useState<HotkeyBinding[]>([]);
+
+  const [varName, setVarName] = useState("Крупный донат");
+  const [varCondType, setVarCondType] = useState("amount_range");
+  const [varExactRub, setVarExactRub] = useState("666");
+  const [varMinRub, setVarMinRub] = useState("1000");
+  const [varMaxRub, setVarMaxRub] = useState("100000");
+  const [varBank, setVarBank] = useState("tbank");
+  const [varLayout, setVarLayout] = useState("above");
+  const [varAnim, setVarAnim] = useState("bounce");
+  const [varDurationSec, setVarDurationSec] = useState("8");
+  const [varVolume, setVarVolume] = useState("80");
+  const [varBgColor, setVarBgColor] = useState("rgba(15, 23, 42, 0.94)");
+  const [varAccentColor, setVarAccentColor] = useState("#22d3ee");
+  const [varImageFile, setVarImageFile] = useState("");
+  const [varSoundFile, setVarSoundFile] = useState("");
+  const [varCustomHtml, setVarCustomHtml] = useState("");
+
+  const [goalTitle, setGoalTitle] = useState("На новый микрофон");
+  const [goalTargetRub, setGoalTargetRub] = useState("15000");
+  const [ruleType, setRuleType] = useState("stop_word");
+  const [rulePattern, setRulePattern] = useState("");
+  const [ruleAction, setRuleAction] = useState("mask");
+
   async function refreshBanksState() {
     try {
       const next = await invoke<BanksDashboardState>("banks_get_status");
@@ -298,14 +434,22 @@ export default function App() {
 
   async function refreshObsData() {
     try {
-      const [status, queue, list] = await Promise.all([
+      const [status, queue, list, wState, tts, mod, hk] = await Promise.all([
         invoke<ObsStatus>("obs_status"),
         invoke<AlertQueueState>("alert_queue_status"),
         invoke<StoredDonation[]>("donations_list", { limit: 50 }),
+        invoke<WidgetsDashboardState>("widgets_get_state"),
+        invoke<TtsSettings>("tts_get_settings"),
+        invoke<ModerationState>("moderation_get_state"),
+        invoke<HotkeyBinding[]>("hotkeys_get_bindings"),
       ]);
       setObsStatus(status);
       setQueueState(queue);
       setDonations(list);
+      setWidgetsDash(wState);
+      setTtsSettings((prev) => prev ?? tts);
+      setModState(mod);
+      setHotkeys(hk);
     } catch (err) {
       setObsError(String(err));
     }
@@ -525,15 +669,124 @@ export default function App() {
     return found ? found.name : code;
   }
 
-  async function handleCopyObsUrl() {
-    if (!obsStatus?.url) return;
+  async function handleCopyObsUrl(targetUrl?: string | null, label = "OBS Browser Source") {
+    const url = targetUrl ?? obsStatus?.url;
+    if (!url) return;
     setObsError(null);
     setObsNotice(null);
     try {
-      await navigator.clipboard.writeText(obsStatus.url);
-      setObsNotice("URL для OBS Browser Source скопирован в буфер обмена.");
+      await navigator.clipboard.writeText(url);
+      setObsNotice(`URL (${label}) скопирован в буфер обмена.`);
     } catch (err) {
       setObsError(`Не удалось скопировать URL: ${String(err)}`);
+    }
+  }
+
+  async function handleUploadMedia(file: File | null) {
+    if (!file) return;
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ""));
+        reader.onerror = () => reject(new Error("Ошибка чтения файла"));
+        reader.readAsDataURL(file);
+      });
+      await invoke("media_import_base64", { filename: file.name, dataBase64: dataUrl });
+      setObsNotice(`Медиафайл ${file.name} добавлен в локальную библиотеку.`);
+      await refreshObsData();
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
+    }
+  }
+
+  async function handleSaveVariation() {
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      await invoke("variation_save", {
+        input: {
+          id: null,
+          priority: 10,
+          condition_type: varCondType,
+          condition: {
+            exact_amount_minor:
+              varCondType === "exact_amount" ? Math.round((Number(varExactRub) || 0) * 100) : null,
+            min_amount_minor:
+              varCondType === "amount_range" ? Math.round((Number(varMinRub) || 0) * 100) : null,
+            max_amount_minor:
+              varCondType === "amount_range" ? Math.round((Number(varMaxRub) || 0) * 100) : null,
+            bank_code: varCondType === "bank" ? varBank : null,
+          },
+          config: {
+            name: varName.trim() || "Вариация",
+            layout: varLayout,
+            bg_color: varBgColor,
+            accent_color: varAccentColor,
+            text_color: "#ffffff",
+            font_family: "Segoe UI, sans-serif",
+            animation: varAnim,
+            duration_ms: Math.max(2000, Math.round((Number(varDurationSec) || 8) * 1000)),
+            volume: Math.max(0, Math.min(100, Number(varVolume) || 80)),
+            image_file: varImageFile || null,
+            sound_file: varSoundFile || null,
+            custom_html: varCustomHtml.trim() || null,
+          },
+          is_enabled: true,
+        },
+      });
+      setObsNotice("Вариация AlertBox сохранена.");
+      await refreshObsData();
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
+    }
+  }
+
+  async function handleSaveGoal() {
+    const targetMinor = Math.round((Number(goalTargetRub) || 0) * 100);
+    if (targetMinor < 100) {
+      setObsError("Укажите целевую сумму не меньше 1 ₽.");
+      return;
+    }
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      await invoke("goal_save", {
+        input: {
+          id: null,
+          title: goalTitle.trim() || "Цель сбора",
+          target_minor: targetMinor,
+        },
+      });
+      setObsNotice("Цель сбора создана и отправлена в OBS.");
+      await refreshObsData();
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
+    }
+  }
+
+  async function handleSaveTts(next: TtsSettings) {
+    setObsBusy(true);
+    setObsError(null);
+    setObsNotice(null);
+    try {
+      const saved = await invoke<TtsSettings>("tts_save_settings", { settings: next });
+      setTtsSettings(saved);
+      setObsNotice("Настройки TTS сохранены.");
+    } catch (err) {
+      setObsError(String(err));
+    } finally {
+      setObsBusy(false);
     }
   }
 
@@ -1073,63 +1326,101 @@ export default function App() {
         {tab === "obs" && (
           <>
             <div className="card">
-              <span className="badge">Фаза 2 · Локальный OBS-сервер и алерты</span>
-              <h2 style={{ margin: "12px 0 6px" }}>OBS Browser Source и очередь алертов</h2>
-              <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-                Встроенный сервер работает локально на 127.0.0.1:39110 с 256-bit токеном из Windows
-                Credential Manager и защитой от DNS Rebinding.
-              </p>
+              <span className="badge">Фаза 2/4 · Локальный OBS-сервер, виджеты, TTS и модерация</span>
+              <h2 style={{ margin: "12px 0 6px" }}>OBS-виджеты, озвучка и модерация</h2>
+              <div className="row-actions" style={{ marginTop: 12 }}>
+                <button
+                  className={`btn small ${obsSubTab === "queue" ? "" : "secondary"}`}
+                  onClick={() => setObsSubTab("queue")}
+                >
+                  Сервер и очередь
+                </button>
+                <button
+                  className={`btn small ${obsSubTab === "variations" ? "" : "secondary"}`}
+                  onClick={() => setObsSubTab("variations")}
+                >
+                  Конструктор AlertBox и медиа
+                </button>
+                <button
+                  className={`btn small ${obsSubTab === "goals" ? "" : "secondary"}`}
+                  onClick={() => setObsSubTab("goals")}
+                >
+                  Цели и StreamLabels
+                </button>
+                <button
+                  className={`btn small ${obsSubTab === "tts_mod" ? "" : "secondary"}`}
+                  onClick={() => setObsSubTab("tts_mod")}
+                >
+                  TTS и Модерация
+                </button>
+              </div>
             </div>
 
             {obsError && <div className="msg-box error">{obsError}</div>}
             {obsNotice && <div className="msg-box ok">{obsNotice}</div>}
 
-            <div className="card">
-              <div className="row-between">
-                <div>
-                  <h3 className="section-title">Локальный OBS-сервер</h3>
-                  <div className="muted">
-                    Статус:{" "}
-                    {obsStatus?.url ? (
-                      <span className="status-on">Запущен (127.0.0.1:39110)</span>
-                    ) : (
-                      <span className="status-off">Ошибка запуска</span>
-                    )}
+            {obsSubTab === "queue" && (
+              <>
+                <div className="card">
+                  <div className="row-between">
+                    <div>
+                      <h3 className="section-title">Локальный OBS-сервер</h3>
+                      <div className="muted">
+                        Статус:{" "}
+                        {obsStatus?.url ? (
+                          <span className="status-on">Запущен (127.0.0.1:39110)</span>
+                        ) : (
+                          <span className="status-off">Ошибка запуска</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="row-actions">
+                      {obsStatus?.url && (
+                        <button
+                          className="btn secondary small"
+                          onClick={() => setShowObsToken((prev) => !prev)}
+                        >
+                          {showObsToken ? "Скрыть токен" : "Показать токен"}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="row-actions">
+                  {obsStatus?.error && (
+                    <div className="msg-box error" style={{ marginTop: 12, marginBottom: 0 }}>
+                      {obsStatus.error}
+                    </div>
+                  )}
                   {obsStatus?.url && (
-                    <>
-                      <button
-                        className="btn secondary small"
-                        onClick={() => setShowObsToken((prev) => !prev)}
-                      >
-                        {showObsToken ? "Скрыть токен" : "Показать токен"}
-                      </button>
-                      <button className="btn small" onClick={() => void handleCopyObsUrl()}>
-                        Скопировать URL
-                      </button>
-                    </>
+                    <div className="list">
+                      {(
+                        [
+                          ["AlertBox", obsStatus.alert_url ?? obsStatus.url],
+                          ["Donation Goal", obsStatus.goal_url],
+                          ["Статистика (Stats)", obsStatus.stats_url],
+                          ["Бегущая строка (Ticker)", obsStatus.ticker_url],
+                        ] as [string, string | null][]
+                      ).map(
+                        ([label, url]) =>
+                          url && (
+                            <div className="list-item" key={label}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <strong>{label}</strong>
+                                <div className="mono" style={{ marginTop: 6, fontSize: 12 }}>
+                                  {showObsToken ? url : maskObsUrl(url)}
+                                </div>
+                              </div>
+                              <button
+                                className="btn small"
+                                onClick={() => void handleCopyObsUrl(url, label)}
+                              >
+                                Копировать
+                              </button>
+                            </div>
+                          )
+                      )}
+                    </div>
                   )}
                 </div>
-              </div>
-              {obsStatus?.error && (
-                <div className="msg-box error" style={{ marginTop: 12, marginBottom: 0 }}>
-                  {obsStatus.error}
-                </div>
-              )}
-              {obsStatus?.url && (
-                <>
-                  <div className="mono" style={{ marginTop: 12 }}>
-                    {showObsToken ? obsStatus.url : maskObsUrl(obsStatus.url)}
-                  </div>
-                  <p className="hint">
-                    В OBS Studio добавьте источник «Браузер» (Browser Source), вставьте скопированный
-                    URL, рекомендуемый размер 800×400. Токен не показывайте на стриме.
-                  </p>
-                </>
-              )}
-            </div>
 
             <div className="card">
               <div className="row-between">
@@ -1309,6 +1600,586 @@ export default function App() {
                 </div>
               )}
             </div>
+              </>
+            )}
+
+            {obsSubTab === "variations" && (
+              <>
+                <div className="card">
+                  <h3 className="section-title">Локальная медиа-библиотека (PNG, GIF, WebM, MP4, MP3, WAV, OGG)</h3>
+                  <div className="row" style={{ marginBottom: 12 }}>
+                    <input
+                      type="file"
+                      accept=".png,.gif,.webp,.webm,.mp4,.mp3,.wav,.ogg"
+                      onChange={(e) => void handleUploadMedia(e.target.files?.[0] ?? null)}
+                    />
+                  </div>
+                  <div className="list">
+                    {(widgetsDash?.media ?? []).map((m) => (
+                      <div className="list-item" key={m.file_id}>
+                        <div>
+                          <strong>{m.file_id}</strong>{" "}
+                          <span className="muted">
+                            ({m.mime_type}, {Math.round(m.size_bytes / 1024)} КБ)
+                          </span>
+                        </div>
+                        <button
+                          className="btn danger small"
+                          disabled={obsBusy}
+                          onClick={() =>
+                            void invoke("media_delete", { fileId: m.file_id }).then(refreshObsData)
+                          }
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="card">
+                  <h3 className="section-title">Новая вариация AlertBox + WYSIWYG превью</h3>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Название</label>
+                      <input value={varName} onChange={(e) => setVarName(e.target.value)} />
+                    </div>
+                    <div>
+                      <label>Условие срабатывания</label>
+                      <select value={varCondType} onChange={(e) => setVarCondType(e.target.value)}>
+                        <option value="default">По умолчанию</option>
+                        <option value="amount_range">Диапазон сумм</option>
+                        <option value="exact_amount">Точная сумма</option>
+                        <option value="first_of_stream">Первый донат стрима</option>
+                        <option value="bank">Конкретный банк</option>
+                      </select>
+                    </div>
+                  </div>
+                  {varCondType === "exact_amount" && (
+                    <div style={{ marginBottom: 12 }}>
+                      <label>Точная сумма (₽)</label>
+                      <input value={varExactRub} onChange={(e) => setVarExactRub(e.target.value)} />
+                    </div>
+                  )}
+                  {varCondType === "amount_range" && (
+                    <div className="grid-2" style={{ marginBottom: 12 }}>
+                      <div>
+                        <label>От (₽)</label>
+                        <input value={varMinRub} onChange={(e) => setVarMinRub(e.target.value)} />
+                      </div>
+                      <div>
+                        <label>До (₽)</label>
+                        <input value={varMaxRub} onChange={(e) => setVarMaxRub(e.target.value)} />
+                      </div>
+                    </div>
+                  )}
+                  {varCondType === "bank" && (
+                    <div style={{ marginBottom: 12 }}>
+                      <label>Банк</label>
+                      <select value={varBank} onChange={(e) => setVarBank(e.target.value)}>
+                        {banks.map((b) => (
+                          <option key={b.code} value={b.code}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Расположение</label>
+                      <select value={varLayout} onChange={(e) => setVarLayout(e.target.value)}>
+                        <option value="above">Картинка над текстом</option>
+                        <option value="below">Картинка под текстом</option>
+                        <option value="left">Картинка слева</option>
+                        <option value="right">Картинка справа</option>
+                        <option value="overlay">Текст поверх фона</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label>Анимация</label>
+                      <select value={varAnim} onChange={(e) => setVarAnim(e.target.value)}>
+                        <option value="fade">Плавная (Fade)</option>
+                        <option value="bounce">Прыжок (Bounce)</option>
+                        <option value="slide">Выезд (Slide)</option>
+                        <option value="zoom">Масштаб (Zoom)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Длительность (с)</label>
+                      <input
+                        value={varDurationSec}
+                        onChange={(e) => setVarDurationSec(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label>Громкость звука (0–100)</label>
+                      <input value={varVolume} onChange={(e) => setVarVolume(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Цвет фона</label>
+                      <input value={varBgColor} onChange={(e) => setVarBgColor(e.target.value)} />
+                    </div>
+                    <div>
+                      <label>Акцент суммы</label>
+                      <input
+                        value={varAccentColor}
+                        onChange={(e) => setVarAccentColor(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Картинка/Видео из библиотеки</label>
+                      <select value={varImageFile} onChange={(e) => setVarImageFile(e.target.value)}>
+                        <option value="">Без изображения</option>
+                        {(widgetsDash?.media ?? []).map((m) => (
+                          <option key={m.file_id} value={m.file_id}>
+                            {m.file_id}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Звук из библиотеки</label>
+                      <select value={varSoundFile} onChange={(e) => setVarSoundFile(e.target.value)}>
+                        <option value="">Без звука</option>
+                        {(widgetsDash?.media ?? []).map((m) => (
+                          <option key={m.file_id} value={m.file_id}>
+                            {m.file_id}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <label>
+                      Режим Pro: кастомный HTML (плейсхолдеры: {"{{donor}}"}, {"{{amount}}"},{" "}
+                      {"{{currency}}"}, {"{{message}}"}, {"{{bank}}"})
+                    </label>
+                    <input
+                      value={varCustomHtml}
+                      onChange={(e) => setVarCustomHtml(e.target.value)}
+                      placeholder="Оставьте пустым для стандартного макета"
+                    />
+                  </div>
+                  <div
+                    style={{
+                      padding: 18,
+                      borderRadius: 14,
+                      background: varBgColor,
+                      textAlign: "center",
+                      marginBottom: 12,
+                      border: "1px solid #1f293d",
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: 18 }}>
+                      WYSIWYG Превью: {testDonor || "SuperViewer"}
+                    </div>
+                    <div style={{ color: varAccentColor, fontSize: 22, fontWeight: 800 }}>
+                      {testAmountRub || "500"} RUB
+                    </div>
+                    <div className="muted">{testMessage || "Тестовое сообщение"}</div>
+                  </div>
+                  <button
+                    className="btn"
+                    disabled={obsBusy}
+                    onClick={() => void handleSaveVariation()}
+                  >
+                    Сохранить вариацию
+                  </button>
+                </div>
+
+                <div className="card">
+                  <h3 className="section-title">
+                    Активные вариации ({widgetsDash?.variations.length ?? 0})
+                  </h3>
+                  <div className="list">
+                    {(widgetsDash?.variations ?? []).map((v) => (
+                      <div className="list-item" key={v.id}>
+                        <div>
+                          <strong>{v.config.name}</strong> ·{" "}
+                          <span className="pill off">{v.condition_type}</span> ·{" "}
+                          <span className="muted">
+                            {v.config.layout}, {v.config.animation}, {v.config.duration_ms / 1000}с
+                          </span>
+                        </div>
+                        <button
+                          className="btn danger small"
+                          disabled={obsBusy}
+                          onClick={() =>
+                            void invoke("variation_delete", { id: v.id }).then(refreshObsData)
+                          }
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {obsSubTab === "goals" && (
+              <>
+                <div className="card">
+                  <h3 className="section-title">Создать цель сбора (Donation Goal)</h3>
+                  <div className="grid-2" style={{ marginBottom: 12 }}>
+                    <div>
+                      <label>Название цели</label>
+                      <input value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} />
+                    </div>
+                    <div>
+                      <label>Целевая сумма (₽)</label>
+                      <input
+                        value={goalTargetRub}
+                        onChange={(e) => setGoalTargetRub(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <button className="btn" disabled={obsBusy} onClick={() => void handleSaveGoal()}>
+                      Создать цель
+                    </button>
+                    <button
+                      className="btn secondary"
+                      disabled={obsBusy}
+                      onClick={() =>
+                        void invoke<string[]>("stream_labels_export_now").then((files) =>
+                          setObsNotice(`Обновлены .txt файлы StreamLabels (${files.length} шт.).`)
+                        )
+                      }
+                    >
+                      Экспортировать StreamLabels (.txt)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <h3 className="section-title">Цели сбора и статистика стрима</h3>
+                  {widgetsDash?.stats && (
+                    <div className="relay-grid" style={{ marginBottom: 12 }}>
+                      <div>
+                        Всего собрано:{" "}
+                        <strong>
+                          {formatMinorAmount(widgetsDash.stats.total_amount_minor, "RUB")}
+                        </strong>
+                      </div>
+                      <div>
+                        Донатов: <strong>{widgetsDash.stats.donations_count}</strong>
+                      </div>
+                    </div>
+                  )}
+                  <div className="list">
+                    {(widgetsDash?.goals ?? []).map((g) => (
+                      <div className="list-item" key={g.id}>
+                        <div>
+                          <strong>{g.title}</strong>
+                          <div className="muted">
+                            {formatMinorAmount(g.current_minor + g.manual_offset_minor, g.currency)}{" "}
+                            / {formatMinorAmount(g.target_minor, g.currency)}
+                          </div>
+                        </div>
+                        <div className="row-actions">
+                          <button
+                            className="btn secondary small"
+                            disabled={obsBusy}
+                            onClick={() =>
+                              void invoke("goal_adjust_offset", {
+                                id: g.id,
+                                deltaMinor: 10000,
+                              }).then(refreshObsData)
+                            }
+                          >
+                            +100 ₽
+                          </button>
+                          <button
+                            className="btn secondary small"
+                            disabled={obsBusy}
+                            onClick={() =>
+                              void invoke("goal_reset", { id: g.id }).then(refreshObsData)
+                            }
+                          >
+                            Сброс
+                          </button>
+                          <button
+                            className="btn danger small"
+                            disabled={obsBusy}
+                            onClick={() =>
+                              void invoke("goal_delete", { id: g.id }).then(refreshObsData)
+                            }
+                          >
+                            Удалить
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {obsSubTab === "tts_mod" && (
+              <>
+                {ttsSettings && (
+                  <div className="card">
+                    <div className="row-between">
+                      <h3 className="section-title">Озвучка донатов (TTS)</h3>
+                      <label className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={ttsSettings.enabled}
+                          onChange={(e) =>
+                            setTtsSettings({ ...ttsSettings, enabled: e.target.checked })
+                          }
+                        />
+                        Включить TTS
+                      </label>
+                    </div>
+                    <div className="grid-2" style={{ marginBottom: 12 }}>
+                      <div>
+                        <label>Движок озвучки</label>
+                        <select
+                          value={ttsSettings.provider}
+                          onChange={(e) =>
+                            setTtsSettings({
+                              ...ttsSettings,
+                              provider: e.target.value as TtsSettings["provider"],
+                            })
+                          }
+                        >
+                          <option value="windows_sapi">Windows OneCore / SAPI (офлайн)</option>
+                          <option value="local_onnx">Локальный ONNX (Silero / Piper CLI)</option>
+                          <option value="byok_http">BYOK Облако (внешний ключ)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label>Мин. сумма для TTS (₽)</label>
+                        <input
+                          value={Math.round(ttsSettings.min_amount_minor / 100)}
+                          onChange={(e) =>
+                            setTtsSettings({
+                              ...ttsSettings,
+                              min_amount_minor: Math.max(0, Number(e.target.value) || 0) * 100,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="grid-2" style={{ marginBottom: 12 }}>
+                      <div>
+                        <label>Скорость (-10..10)</label>
+                        <input
+                          value={ttsSettings.rate}
+                          onChange={(e) =>
+                            setTtsSettings({ ...ttsSettings, rate: Number(e.target.value) || 0 })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label>Громкость (0..100)</label>
+                        <input
+                          value={ttsSettings.volume}
+                          onChange={(e) =>
+                            setTtsSettings({ ...ttsSettings, volume: Number(e.target.value) || 85 })
+                          }
+                        />
+                      </div>
+                    </div>
+                    {ttsSettings.provider === "local_onnx" && (
+                      <div style={{ marginBottom: 12 }}>
+                        <label>Команда ONNX TTS (получает текст в $DIDONATE_TTS_TEXT)</label>
+                        <input
+                          value={ttsSettings.onnx_command}
+                          onChange={(e) =>
+                            setTtsSettings({ ...ttsSettings, onnx_command: e.target.value })
+                          }
+                          placeholder="piper.exe --model ru_RU.onnx"
+                        />
+                      </div>
+                    )}
+                    <div className="row-actions">
+                      <button
+                        className="btn small"
+                        disabled={obsBusy}
+                        onClick={() => void handleSaveTts(ttsSettings)}
+                      >
+                        Сохранить TTS
+                      </button>
+                      <button
+                        className="btn secondary small"
+                        onClick={() => void invoke("tts_test", { text: testMessage || null })}
+                      >
+                        Тест TTS
+                      </button>
+                      <button
+                        className="btn danger small"
+                        onClick={() => void invoke("tts_stop")}
+                      >
+                        Стоп TTS
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="card">
+                  <div className="row-between">
+                    <h3 className="section-title">Модерация и стоп-слова</h3>
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={modState?.config.premoderation_enabled ?? false}
+                        onChange={(e) =>
+                          void invoke<ModerationState>("moderation_set_config", {
+                            config: { premoderation_enabled: e.target.checked },
+                          }).then(setModState)
+                        }
+                      />
+                      Режим премодерации
+                    </label>
+                  </div>
+
+                  <div className="grid-2" style={{ marginTop: 12, marginBottom: 12 }}>
+                    <div>
+                      <label>Тип правила</label>
+                      <select value={ruleType} onChange={(e) => setRuleType(e.target.value)}>
+                        <option value="stop_word">Стоп-слово</option>
+                        <option value="blocked_nick">Чёрный список ников</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label>Действие</label>
+                      <select value={ruleAction} onChange={(e) => setRuleAction(e.target.value)}>
+                        <option value="mask">Заменить на ***</option>
+                        <option value="block">Отклонить донат</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="row" style={{ marginBottom: 12 }}>
+                    <input
+                      value={rulePattern}
+                      onChange={(e) => setRulePattern(e.target.value)}
+                      placeholder="Слово или никнейм"
+                    />
+                    <button
+                      className="btn small"
+                      disabled={obsBusy || !rulePattern.trim()}
+                      onClick={() =>
+                        void invoke<ModerationState>("moderation_add_rule", {
+                          input: { rule_type: ruleType, pattern: rulePattern, action: ruleAction },
+                        }).then((next) => {
+                          setModState(next);
+                          setRulePattern("");
+                        })
+                      }
+                    >
+                      Добавить
+                    </button>
+                  </div>
+
+                  <div className="list">
+                    {(modState?.rules ?? []).map((r) => (
+                      <div className="list-item" key={r.id}>
+                        <div>
+                          <strong>{r.pattern}</strong> ·{" "}
+                          <span className="pill off">{r.rule_type}</span> ·{" "}
+                          <span className="muted">{r.action}</span>
+                        </div>
+                        <button
+                          className="btn danger small"
+                          onClick={() =>
+                            void invoke<ModerationState>("moderation_delete_rule", {
+                              id: r.id,
+                            }).then(setModState)
+                          }
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {(modState?.pending.length ?? 0) > 0 && (
+                    <div style={{ marginTop: 16 }}>
+                      <h4 className="section-title small">
+                        Очередь премодерации ({modState?.pending.length})
+                      </h4>
+                      <div className="list">
+                        {(modState?.pending ?? []).map((p) => (
+                          <div className="list-item" key={p.id}>
+                            <div>
+                              <strong>{p.donor_name ?? "Аноним"}</strong> ·{" "}
+                              {formatMinorAmount(p.amount_minor, p.currency)}
+                              <div className="muted">{p.message || "(без текста)"}</div>
+                            </div>
+                            <div className="row-actions">
+                              <button
+                                className="btn small"
+                                onClick={() =>
+                                  void invoke<ModerationState>("moderation_decide", {
+                                    donationId: p.id,
+                                    decision: "approve",
+                                  }).then((s) => {
+                                    setModState(s);
+                                    void refreshObsData();
+                                  })
+                                }
+                              >
+                                Одобрить
+                              </button>
+                              <button
+                                className="btn secondary small"
+                                onClick={() =>
+                                  void invoke<ModerationState>("moderation_decide", {
+                                    donationId: p.id,
+                                    decision: "hide_text",
+                                  }).then((s) => {
+                                    setModState(s);
+                                    void refreshObsData();
+                                  })
+                                }
+                              >
+                                Без текста
+                              </button>
+                              <button
+                                className="btn danger small"
+                                onClick={() =>
+                                  void invoke<ModerationState>("moderation_decide", {
+                                    donationId: p.id,
+                                    decision: "reject",
+                                  }).then((s) => {
+                                    setModState(s);
+                                    void refreshObsData();
+                                  })
+                                }
+                              >
+                                Отклонить
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="card">
+                  <h3 className="section-title">Глобальные горячие клавиши Windows</h3>
+                  <div className="list">
+                    {hotkeys.map((h) => (
+                      <div className="list-item" key={h.action}>
+                        <span>{h.description}</span>
+                        <span className="pill on">{h.shortcut}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </>
         )}
 

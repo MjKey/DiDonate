@@ -1,21 +1,26 @@
 use std::sync::{Arc, Mutex};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::Router;
+use axum::{Json, Router};
 use futures_util::StreamExt;
 use rand::RngCore;
 use rust_embed::RustEmbed;
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 
-use crate::secrets;
+use crate::local_db::LocalDb;
+use crate::{secrets, widgets};
 
 const PORT: u16 = 39110;
 const SECRET: &str = "obs_widget_token";
+const WIDGET_CSP: &str = concat!(
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; ",
+    "connect-src 'self'; img-src 'self' data:; media-src 'self'"
+);
 
 #[derive(RustEmbed)]
 #[folder = "assets/widgets/"]
@@ -26,6 +31,7 @@ struct ServerState {
     token: String,
     port: u16,
     events: broadcast::Sender<String>,
+    db: Option<Arc<LocalDb>>,
 }
 
 #[derive(Clone)]
@@ -37,6 +43,10 @@ pub struct ObsRuntime {
 #[derive(Serialize)]
 pub struct ObsStatus {
     pub url: Option<String>,
+    pub alert_url: Option<String>,
+    pub goal_url: Option<String>,
+    pub stats_url: Option<String>,
+    pub ticker_url: Option<String>,
     pub error: Option<String>,
 }
 
@@ -46,7 +56,7 @@ struct WidgetQuery {
 }
 
 impl ObsRuntime {
-    pub fn new() -> Result<Self, String> {
+    pub fn new(db: Option<Arc<LocalDb>>) -> Result<Self, String> {
         let token = match secrets::get_secret(SECRET)? {
             Some(token) if token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()) => {
                 token
@@ -66,6 +76,7 @@ impl ObsRuntime {
                 token,
                 port: PORT,
                 events,
+                db,
             },
             error: Arc::new(Mutex::new(None)),
         })
@@ -95,16 +106,26 @@ impl ObsRuntime {
 
     pub fn status(&self) -> ObsStatus {
         let error = self.error.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if error.is_some() {
+            return ObsStatus {
+                url: None,
+                alert_url: None,
+                goal_url: None,
+                stats_url: None,
+                ticker_url: None,
+                error,
+            };
+        }
+        let base = format!("http://127.0.0.1:{}", self.state.port);
+        let q = format!("token={}", self.state.token);
+        let alert_url = format!("{base}/widgets/alert?{q}");
         ObsStatus {
-            url: if error.is_none() {
-                Some(format!(
-                    "http://127.0.0.1:{}/widgets/alert?token={}",
-                    self.state.port, self.state.token
-                ))
-            } else {
-                None
-            },
-            error,
+            url: Some(alert_url.clone()),
+            alert_url: Some(alert_url),
+            goal_url: Some(format!("{base}/widgets/goal?{q}")),
+            stats_url: Some(format!("{base}/widgets/stats?{q}")),
+            ticker_url: Some(format!("{base}/widgets/ticker?{q}")),
+            error: None,
         }
     }
 }
@@ -121,21 +142,22 @@ fn authorized(headers: &HeaderMap, query: &WidgetQuery, state: &ServerState) -> 
     host_ok && origin_ok && query.token.as_deref() == Some(&state.token)
 }
 
-async fn alert(
-    State(state): State<ServerState>,
-    headers: HeaderMap,
-    Query(query): Query<WidgetQuery>,
+fn serve_widget(
+    asset_name: &str,
+    headers: &HeaderMap,
+    query: &WidgetQuery,
+    state: &ServerState,
 ) -> Response {
-    if !authorized(&headers, &query, &state) {
+    if !authorized(headers, query, state) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    match WidgetAssets::get("alert.html") {
+    match WidgetAssets::get(asset_name) {
         Some(asset) => (
             [
                 (header::CONTENT_TYPE, "text/html; charset=utf-8"),
                 (header::CACHE_CONTROL, "no-store"),
                 (header::REFERRER_POLICY, "no-referrer"),
-                (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"),
+                (header::CONTENT_SECURITY_POLICY, WIDGET_CSP),
                 (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             ],
             asset.data.into_owned(),
@@ -143,6 +165,83 @@ async fn alert(
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+async fn alert(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    serve_widget("alert.html", &headers, &query, &state)
+}
+
+async fn goal(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    serve_widget("goal.html", &headers, &query, &state)
+}
+
+async fn stats(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    serve_widget("stats.html", &headers, &query, &state)
+}
+
+async fn ticker(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    serve_widget("ticker.html", &headers, &query, &state)
+}
+
+async fn media_file(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Path(file_id): Path<String>,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    if !authorized(&headers, &query, &state) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Ok(clean) = widgets::validate_media_filename(&file_id) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Ok(dir) = widgets::media_dir() else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let path = dir.join(&clean);
+    match tokio::fs::read(&path).await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, widgets::media_mime_type(&clean)),
+                (header::CACHE_CONTROL, "no-store"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn snapshot(
+    State(state): State<ServerState>,
+    headers: HeaderMap,
+    Query(query): Query<WidgetQuery>,
+) -> Response {
+    if !authorized(&headers, &query, &state) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let json = match state.db.as_deref() {
+        Some(db) => widgets::build_obs_snapshot_json(db),
+        None => serde_json::json!({ "goals": [], "stats": null, "recent": [] }),
+    };
+    Json(json).into_response()
 }
 
 async fn websocket(
@@ -182,6 +281,11 @@ async fn forward_events(mut socket: WebSocket, mut receiver: broadcast::Receiver
 fn router(state: ServerState) -> Router {
     Router::new()
         .route("/widgets/alert", get(alert))
+        .route("/widgets/goal", get(goal))
+        .route("/widgets/stats", get(stats))
+        .route("/widgets/ticker", get(ticker))
+        .route("/media/{file_id}", get(media_file))
+        .route("/api/v1/obs/snapshot", get(snapshot))
         .route("/api/v1/obs/ws", get(websocket))
         .with_state(state)
 }
@@ -208,17 +312,21 @@ mod tests {
             token: "secret".to_owned(),
             port,
             events: events.clone(),
+            db: None,
         };
         let task = tokio::spawn(async move {
             axum::serve(listener, router(state)).await.unwrap();
         });
         let base = format!("http://127.0.0.1:{port}");
         let client = reqwest::Client::new();
+        for widget in ["alert", "goal", "stats", "ticker"] {
+            let url = format!("{base}/widgets/{widget}?token=secret");
+            assert_eq!(
+                client.get(&url).send().await.unwrap().status(),
+                StatusCode::OK
+            );
+        }
         let url = format!("{base}/widgets/alert?token=secret");
-        assert_eq!(
-            client.get(&url).send().await.unwrap().status(),
-            StatusCode::OK
-        );
         assert_eq!(
             client
                 .get(format!("{base}/widgets/alert"))

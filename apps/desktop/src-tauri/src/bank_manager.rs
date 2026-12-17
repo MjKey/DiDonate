@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::alert_engine::AlertQueue;
 use crate::local_db::{LocalDb, StoredDonation, CACHE_BANK_FILTER};
+use crate::moderation;
 use crate::security::{self, DisplayAffinityStatus};
 use crate::AppState;
 
@@ -252,6 +253,21 @@ impl BankManager {
                 tx.currency.trim().to_ascii_uppercase()
             };
 
+            let mod_cfg = moderation::load_config(db);
+            let mod_rules = db.list_moderation_rules().unwrap_or_default();
+            let mod_out = moderation::apply_moderation(
+                &mod_rules,
+                eval.donor_name.as_deref(),
+                eval.message.as_deref(),
+            );
+            let (mod_status, alert_status, should_queue) = if mod_out.blocked {
+                ("rejected", "rejected", false)
+            } else if mod_cfg.premoderation_enabled {
+                ("pending", "pending_moderation", false)
+            } else {
+                ("approved", "queued", true)
+            };
+
             let stored = StoredDonation {
                 id: id.clone(),
                 dedup_key: eval.dedup_key.clone(),
@@ -259,29 +275,32 @@ impl BankManager {
                 amount_minor: tx.amount_minor,
                 currency: currency.clone(),
                 donor_name: eval.donor_name.clone(),
-                message: eval.message.clone(),
+                message: mod_out.sanitized_message.clone(),
                 raw_comment: tx.raw_comment.clone(),
                 is_anonymous: eval.is_anonymous,
                 is_test: false,
-                moderation_status: "approved".to_owned(),
-                alert_status: "queued".to_owned(),
+                moderation_status: mod_status.to_owned(),
+                alert_status: alert_status.to_owned(),
                 received_at: received_at.clone(),
                 created_at: now,
             };
 
             if db.record_bank_donation_atomic(&stored)? {
-                let normalized = NormalizedDonation {
-                    id,
-                    dedup_key: eval.dedup_key,
-                    bank_code: bank,
-                    amount_minor: tx.amount_minor,
-                    currency,
-                    donor_name: eval.donor_name,
-                    message: eval.message,
-                    received_at_iso: received_at,
-                };
-                alert_queue.push(normalized);
-                summary.alerts_queued += 1;
+                if should_queue {
+                    let _ = db.add_donation_to_active_goals(tx.amount_minor);
+                    let normalized = NormalizedDonation {
+                        id,
+                        dedup_key: eval.dedup_key,
+                        bank_code: bank,
+                        amount_minor: tx.amount_minor,
+                        currency,
+                        donor_name: eval.donor_name,
+                        message: mod_out.sanitized_message,
+                        received_at_iso: received_at,
+                    };
+                    alert_queue.push(normalized);
+                    summary.alerts_queued += 1;
+                }
             } else {
                 summary.duplicates_skipped += 1;
             }
@@ -643,7 +662,7 @@ mod tests {
         let db = LocalDb::open(&path, &key).unwrap();
         let manager = BankManager::new(&db);
         let (sender, _) = broadcast::channel(8);
-        let queue = AlertQueue::new(sender, None);
+        let queue = AlertQueue::new(sender, None, None);
 
         let old_tx = RawBankTransaction {
             bank_code: BankCode::Tbank,

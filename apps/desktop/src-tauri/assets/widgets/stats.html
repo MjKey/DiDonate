@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>DiDonate Stats</title>
+  <style>
+    body { margin: 0; padding: 14px; background: transparent; font-family: "Segoe UI", sans-serif; color: #fff; }
+    .panel { background: rgba(15, 23, 42, .92); border: 1px solid #1e293b; border-radius: 14px; padding: 14px 18px; max-width: 440px; }
+    .row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; gap: 10px; }
+    .label { color: #94a3b8; }
+    .val { font-weight: 700; color: #22d3ee; }
+    .top-title { font-size: 12px; color: #94a3b8; margin: 10px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="row"><span class="label">Последний донат</span><span class="val" id="last">—</span></div>
+    <div class="row"><span class="label">Всего собрано</span><span class="val" id="total">0 RUB</span></div>
+    <div class="top-title">Топ донатеров</div>
+    <div id="tops"></div>
+  </div>
+  <script>
+    (() => {
+      const token = new URL(location.href).searchParams.get("token");
+      if (!token) return;
+      const lastEl = document.getElementById("last");
+      const totalEl = document.getElementById("total");
+      const topsEl = document.getElementById("tops");
+      let retryMs = 1000;
+
+      function fmt(minor, cur) {
+        const major = Math.trunc((minor || 0) / 100);
+        return `${major} ${cur || "RUB"}`;
+      }
+
+      function render(stats) {
+        if (!stats) return;
+        lastEl.textContent = stats.last_amount_minor != null
+          ? `${stats.last_donor || "Аноним"} — ${fmt(stats.last_amount_minor, stats.last_currency)}`
+          : "—";
+        totalEl.textContent = `${fmt(stats.total_amount_minor, "RUB")} (${stats.donations_count || 0})`;
+        topsEl.innerHTML = "";
+        for (const t of (stats.top_donors || [])) {
+          const row = document.createElement("div");
+          row.className = "row";
+          const name = document.createElement("span");
+          name.textContent = t.donor_name || "Аноним";
+          const val = document.createElement("span");
+          val.className = "val";
+          val.textContent = fmt(t.total_minor, "RUB");
+          row.append(name, val);
+          topsEl.appendChild(row);
+        }
+      }
+
+      fetch(`/api/v1/obs/snapshot?token=${encodeURIComponent(token)}`)
+        .then((r) => r.json())
+        .then((d) => render(d.stats))
+        .catch(() => {});
+
+      function connect() {
+        const ws = new WebSocket(`ws://${location.host}/api/v1/obs/ws?token=${encodeURIComponent(token)}`);
+        ws.onopen = () => { retryMs = 1000; };
+        ws.onclose = () => { setTimeout(connect, retryMs); retryMs = Math.min(5000, retryMs * 2); };
+        ws.onmessage = (e) => {
+          try {
+            const msg = JSON.parse(e.data);
+            if (msg.type === "stats_update" && msg.payload) render(msg.payload.stats);
+          } catch (_) {}
+        };
+      }
+      connect();
+    })();
+  </script>
+</body>
+</html>

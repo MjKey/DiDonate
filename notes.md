@@ -168,4 +168,19 @@
     - Реализована вкладка «Мониторинг банков» (переключатель `Strict`/`Stream-mode`, диапазон сумм, пауза мониторинга, управление изолированными окнами банков, статусы `WDA_EXCLUDEFROMCAPTURE` и CSS-блюра).
   - В `ROADMAP.md` отмечены пункты `3.1`–`3.4`.
 
+---
+
+## 2026-12-17 — Реализация Фазы 4: конструктор AlertBox, TTS, Goals/Stats/Ticker, модерация и хоткеи
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - `apps/desktop/src-tauri/src/tts.rs`: подсистема озвучки (Windows SAPI/OneCore по умолчанию + конфиг `local_onnx`/`byok_http`, анти-спам `sanitize_tts_text` — замена URL на `ссылка` и сжатие повторов, задержка старта, `tts_stop`/`tts_test`, 2 unit-теста).
+  - `apps/desktop/src-tauri/src/moderation.rs` + `local_db.rs`: правила модерации (`stop_word` mask/block, `blocked_nick`), режим премодерации (`approve`/`hide_text`/`reject`), 2 unit-теста.
+  - `apps/desktop/src-tauri/src/widgets.rs`: конструктор вариаций AlertBox с приоритетами (`exact_amount` → `amount_range` → `first_of_stream` → `bank` → `default`), безопасный рендер кастомного HTML с `escape_html`, локальная медиа-библиотека `%LOCALAPPDATA%\DiDonate\media\` (PNG/GIF/WebP/WebM/MP4/MP3/WAV/OGG + защита от path traversal), цели сбора `DonationGoal`, статистика `StatsSummary` и экспорт StreamLabels `.txt` в `%LOCALAPPDATA%\DiDonate\exports\`, 3 unit-теста.
+  - `apps/desktop/src-tauri/src/obs_server.rs` и `assets/widgets/{alert,goal,stats,ticker}.html`: раздача всех 4 OBS-виджетов, локальных медиа `/media/{file_id}` и `/api/v1/obs/snapshot` с токен-авторизацией и проверкой `Host`/`Origin`.
+  - `apps/desktop/src-tauri/src/hotkeys.rs`, `alert_engine.rs`, `bank_manager.rs`, `main.rs`: глобальные хоткеи Windows (`Ctrl+Alt+S`, `Ctrl+Alt+T`, `Ctrl+Alt+P`), подбор вариаций, запуск TTS, обновление целей/StreamLabels и применение модерации.
+  - `apps/desktop/src/App.tsx`: подвкладки в разделе «OBS и Алерты» («Сервер и очередь», «Конструктор AlertBox и медиа», «Цели и StreamLabels», «TTS и Модерация»).
+  - В `ROADMAP.md` отмечены пункты `4.1`–`4.4`.
+
+
 

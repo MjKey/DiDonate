@@ -5,41 +5,162 @@
   <meta name="referrer" content="no-referrer">
   <title>DiDonate AlertBox</title>
   <style>
-    body { margin: 0; background: transparent; font-family: sans-serif; }
-    #alert { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: white; opacity: 0; transition: opacity .3s; }
-    #alert.visible { opacity: 1; }
-    #content { padding: 24px; border-radius: 16px; background: rgba(15, 23, 42, .95); }
-    #amount { color: #22d3ee; font-size: 1.5em; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: transparent; font-family: "Segoe UI", sans-serif; overflow: hidden; }
+    #alert {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      padding: 20px; opacity: 0; pointer-events: none;
+      transition: opacity .35s ease, transform .35s ease;
+    }
+    #alert.visible { opacity: 1; transform: none !important; }
+    #alert.anim-zoom { transform: scale(0.85); }
+    #alert.anim-slide { transform: translateY(28px); }
+    #alert.anim-bounce.visible { animation: bounceIn .55s ease; }
+    @keyframes bounceIn {
+      0% { transform: scale(0.75); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    #card {
+      position: relative; display: flex; flex-direction: column; align-items: center;
+      gap: 14px; padding: 24px 30px; border-radius: 18px;
+      background: rgba(15, 23, 42, .94); color: #ffffff;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .45);
+      max-width: 720px; text-align: center;
+    }
+    #card.layout-below { flex-direction: column-reverse; }
+    #card.layout-left { flex-direction: row-reverse; text-align: left; }
+    #card.layout-right { flex-direction: row; text-align: left; }
+    #card.layout-overlay { padding: 0; overflow: hidden; }
+    #card.layout-overlay #text-box {
+      position: absolute; inset: 0; display: grid; place-content: center;
+      padding: 20px; background: rgba(2, 6, 23, .45); text-align: center;
+    }
+    #media-box img, #media-box video {
+      max-width: 340px; max-height: 220px; border-radius: 12px; display: block; object-fit: contain;
+    }
+    #donor { font-size: 1.45em; font-weight: 700; }
+    #amount { color: #22d3ee; font-size: 1.75em; font-weight: 800; margin: 4px 0; }
+    #message { font-size: 1.08em; line-height: 1.45; word-break: break-word; }
+    #custom-box { display: none; }
   </style>
 </head>
 <body>
-  <div id="alert"><div id="content"><strong id="donor"></strong><div id="amount"></div><div id="message"></div></div></div>
+  <div id="alert">
+    <div id="card">
+      <div id="media-box"></div>
+      <div id="text-box">
+        <div id="donor"></div>
+        <div id="amount"></div>
+        <div id="message"></div>
+      </div>
+      <div id="custom-box"></div>
+    </div>
+  </div>
   <script>
     (() => {
       const token = new URL(location.href).searchParams.get("token");
       if (!token) return;
-      const alert = document.getElementById("alert");
-      let timer;
+      const alertEl = document.getElementById("alert");
+      const cardEl = document.getElementById("card");
+      const mediaBox = document.getElementById("media-box");
+      const textBox = document.getElementById("text-box");
+      const customBox = document.getElementById("custom-box");
+      const donorEl = document.getElementById("donor");
+      const amountEl = document.getElementById("amount");
+      const messageEl = document.getElementById("message");
+      let timer = null;
+      let activeAudio = null;
+      let retryMs = 1000;
+
+      function stopAudio() {
+        if (activeAudio) {
+          try { activeAudio.pause(); activeAudio.currentTime = 0; } catch (_) {}
+          activeAudio = null;
+        }
+      }
+
+      function hideAlert() {
+        clearTimeout(timer);
+        stopAudio();
+        alertEl.classList.remove("visible");
+      }
+
+      function renderMedia(imageFile) {
+        mediaBox.innerHTML = "";
+        if (!imageFile) return;
+        const src = `/media/${encodeURIComponent(imageFile)}?token=${encodeURIComponent(token)}`;
+        const lower = imageFile.toLowerCase();
+        if (lower.endsWith(".mp4") || lower.endsWith(".webm")) {
+          const video = document.createElement("video");
+          video.src = src;
+          video.autoplay = true;
+          video.loop = true;
+          video.muted = true;
+          mediaBox.appendChild(video);
+        } else {
+          const img = document.createElement("img");
+          img.src = src;
+          img.alt = "";
+          mediaBox.appendChild(img);
+        }
+      }
+
       function connect() {
         const socket = new WebSocket(`ws://${location.host}/api/v1/obs/ws?token=${encodeURIComponent(token)}`);
-        socket.onclose = () => setTimeout(connect, 2000);
+        socket.onopen = () => { retryMs = 1000; };
+        socket.onclose = () => {
+          setTimeout(connect, retryMs);
+          retryMs = Math.min(5000, retryMs * 2);
+        };
         socket.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
             if (data.type === "skip") {
-              clearTimeout(timer);
-              alert.classList.remove("visible");
+              hideAlert();
               return;
             }
             if (data.type !== "donation" || !data.payload) return;
-            document.getElementById("donor").textContent = data.payload.donor_name || "Аноним";
-            document.getElementById("amount").textContent = data.payload.amount_formatted || "";
-            document.getElementById("message").textContent = data.payload.message || "";
-            const duration = Number(data.payload.duration_ms) || 8000;
+            const p = data.payload;
+            const v = p.variation || {};
+            const duration = Number(p.duration_ms || v.duration_ms) || 8000;
+
+            cardEl.className = "layout-" + (v.layout || "above");
+            cardEl.style.background = v.bg_color || "rgba(15, 23, 42, .94)";
+            cardEl.style.color = v.text_color || "#ffffff";
+            cardEl.style.fontFamily = v.font_family || "\"Segoe UI\", sans-serif";
+            amountEl.style.color = v.accent_color || "#22d3ee";
+
+            alertEl.classList.remove("anim-fade", "anim-zoom", "anim-slide", "anim-bounce");
+            alertEl.classList.add("anim-" + (v.animation || "fade"));
+
+            if (p.rendered_custom_html) {
+              textBox.style.display = "none";
+              mediaBox.style.display = "none";
+              customBox.style.display = "block";
+              customBox.innerHTML = p.rendered_custom_html;
+            } else {
+              customBox.style.display = "none";
+              customBox.innerHTML = "";
+              textBox.style.display = "";
+              mediaBox.style.display = "";
+              donorEl.textContent = p.donor_name || "Аноним";
+              amountEl.textContent = p.amount_formatted || "";
+              messageEl.textContent = p.message || "";
+              renderMedia(v.image_file || null);
+            }
+
+            stopAudio();
+            if (v.sound_file) {
+              activeAudio = new Audio(`/media/${encodeURIComponent(v.sound_file)}?token=${encodeURIComponent(token)}`);
+              activeAudio.volume = Math.max(0, Math.min(1, (Number(v.volume ?? 80)) / 100));
+              activeAudio.play().catch(() => {});
+            }
+
             clearTimeout(timer);
-            alert.classList.add("visible");
-            timer = setTimeout(() => alert.classList.remove("visible"), duration);
-          } catch (_) { /* Ignore malformed events. */ }
+            alertEl.classList.add("visible");
+            timer = setTimeout(hideAlert, duration);
+          } catch (_) {}
         };
       }
       connect();

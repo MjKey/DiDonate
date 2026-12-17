@@ -4,12 +4,16 @@ mod alert_engine;
 mod api_client;
 mod auth;
 mod bank_manager;
+mod hotkeys;
 mod local_db;
+mod moderation;
 mod obs_server;
 mod relay_client;
 mod secrets;
 mod security;
 mod sync;
+mod tts;
+mod widgets;
 
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,6 +36,7 @@ use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, State};
+use tts::TtsRuntime;
 
 use crate::obs_server::ObsRuntime;
 
@@ -55,6 +60,7 @@ pub struct AppState {
     pub alert_queue: Arc<AlertQueue>,
     pub banks: Arc<BankManager>,
     pub network_audit: Arc<NetworkAuditLog>,
+    pub tts: Arc<TtsRuntime>,
     pub login_in_progress: Arc<AtomicBool>,
 }
 
@@ -76,8 +82,13 @@ impl AppState {
             storage_mode,
             ..Default::default()
         }));
-        let obs = Arc::new(ObsRuntime::new()?);
-        let alert_queue = Arc::new(AlertQueue::new(obs.sender(), Some(db.clone())));
+        let obs = Arc::new(ObsRuntime::new(Some(db.clone()))?);
+        let tts = Arc::new(TtsRuntime::new(&db));
+        let alert_queue = Arc::new(AlertQueue::new(
+            obs.sender(),
+            Some(db.clone()),
+            Some(tts.clone()),
+        ));
         let banks = Arc::new(BankManager::new(&db));
         let network_audit = Arc::new(NetworkAuditLog::default());
         Ok(Self {
@@ -90,6 +101,7 @@ impl AppState {
             alert_queue,
             banks,
             network_audit,
+            tts,
             login_in_progress: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -310,6 +322,8 @@ fn main() {
             let obs_state = state.clone();
             obs_state.obs.start();
 
+            hotkeys::start_global_hotkeys(state.clone());
+
             let startup_state = state.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_millis(500)).await;
@@ -365,7 +379,29 @@ fn main() {
             bank_manager::bank_ingest_payload,
             bank_manager::bank_ingest_dom,
             bank_manager::bank_report_session_expired,
-            security::security_network_log
+            security::security_network_log,
+            tts::tts_get_settings,
+            tts::tts_save_settings,
+            tts::tts_stop,
+            tts::tts_test,
+            moderation::moderation_get_state,
+            moderation::moderation_set_config,
+            moderation::moderation_add_rule,
+            moderation::moderation_delete_rule,
+            moderation::moderation_decide,
+            widgets::widgets_get_state,
+            widgets::variation_save,
+            widgets::variation_delete,
+            widgets::media_list,
+            widgets::media_import_base64,
+            widgets::media_delete,
+            widgets::goals_list,
+            widgets::goal_save,
+            widgets::goal_adjust_offset,
+            widgets::goal_reset,
+            widgets::goal_delete,
+            widgets::stream_labels_export_now,
+            hotkeys::hotkeys_get_bindings
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiDonate desktop application");

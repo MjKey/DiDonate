@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>DiDonate Goal</title>
+  <style>
+    body { margin: 0; padding: 16px; background: transparent; font-family: "Segoe UI", sans-serif; color: #fff; }
+    .goal { background: rgba(15, 23, 42, .9); border: 1px solid rgba(124, 92, 255, .45); border-radius: 14px; padding: 14px 18px; max-width: 560px; }
+    .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; gap: 12px; }
+    .title { font-weight: 700; font-size: 16px; }
+    .nums { font-size: 14px; color: #cbd5e1; }
+    .track { height: 18px; border-radius: 999px; background: rgba(30, 41, 59, .95); overflow: hidden; }
+    .fill { height: 100%; background: linear-gradient(90deg, #7c5cff, #22d3ee); width: 0%; transition: width .5s ease; }
+  </style>
+</head>
+<body>
+  <div id="wrap"></div>
+  <script>
+    (() => {
+      const token = new URL(location.href).searchParams.get("token");
+      if (!token) return;
+      const wrap = document.getElementById("wrap");
+      let retryMs = 1000;
+
+      function fmt(minor, cur) {
+        const major = Math.trunc(minor / 100);
+        return `${major} ${cur || "RUB"}`;
+      }
+
+      function render(goals) {
+        wrap.innerHTML = "";
+        const active = (goals || []).filter((g) => g.is_active);
+        for (const g of active) {
+          const total = Math.max(0, (g.current_minor || 0) + (g.manual_offset_minor || 0));
+          const target = Math.max(1, g.target_minor || 1);
+          const pct = Math.min(100, Math.round((total / target) * 100));
+          const box = document.createElement("div");
+          box.className = "goal";
+          box.style.marginBottom = "10px";
+
+          const head = document.createElement("div");
+          head.className = "head";
+          const title = document.createElement("div");
+          title.className = "title";
+          title.textContent = g.title;
+          const nums = document.createElement("div");
+          nums.className = "nums";
+          nums.textContent = `${fmt(total, g.currency)} / ${fmt(target, g.currency)} (${pct}%)`;
+          head.append(title, nums);
+
+          const track = document.createElement("div");
+          track.className = "track";
+          const fill = document.createElement("div");
+          fill.className = "fill";
+          fill.style.width = `${pct}%`;
+          track.appendChild(fill);
+
+          box.append(head, track);
+          wrap.appendChild(box);
+        }
+      }
+
+      fetch(`/api/v1/obs/snapshot?token=${encodeURIComponent(token)}`)
+        .then((r) => r.json())
+        .then((d) => render(d.goals))
+        .catch(() => {});
+
+      function connect() {
+        const ws = new WebSocket(`ws://${location.host}/api/v1/obs/ws?token=${encodeURIComponent(token)}`);
+        ws.onopen = () => { retryMs = 1000; };
+        ws.onclose = () => { setTimeout(connect, retryMs); retryMs = Math.min(5000, retryMs * 2); };
+        ws.onmessage = (e) => {
+          try {
+            const msg = JSON.parse(e.data);
+            if (msg.type === "goal_update" && msg.payload) render(msg.payload.goals);
+          } catch (_) {}
+        };
+      }
+      connect();
+    })();
+  </script>
+</body>
+</html>
