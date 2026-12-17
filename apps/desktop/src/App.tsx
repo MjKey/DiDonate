@@ -321,6 +321,15 @@ interface BanksDashboardState {
   banks: BankSessionInfo[];
 }
 
+interface RussianCaStatus {
+  root_installed: boolean;
+  sub_installed: boolean;
+  sub_2024_installed: boolean;
+  all_installed: boolean;
+  platform_supported: boolean;
+  details: string;
+}
+
 function bankSessionLabel(state: string): string {
   switch (state) {
     case "disconnected":
@@ -468,6 +477,8 @@ export default function App() {
   const [customBankUrl, setCustomBankUrl] = useState("");
   const [minStreamRub, setMinStreamRub] = useState("50");
   const [maxStreamRub, setMaxStreamRub] = useState("50000");
+  const [russianCaStatus, setRussianCaStatus] = useState<RussianCaStatus | null>(null);
+  const [caBusy, setCaBusy] = useState(false);
 
   const [obsSubTab, setObsSubTab] = useState<ObsSubTab>("queue");
   const [widgetsDash, setWidgetsDash] = useState<WidgetsDashboardState | null>(null);
@@ -556,6 +567,15 @@ export default function App() {
     }
   }
 
+  async function refreshRussianCaStatus() {
+    try {
+      const ca = await invoke<RussianCaStatus>("certs_get_russian_ca_status");
+      setRussianCaStatus(ca);
+    } catch {
+      // ignore on unsupported platforms
+    }
+  }
+
   async function refreshBanksState() {
     try {
       const next = await invoke<BanksDashboardState>("banks_get_status");
@@ -564,6 +584,25 @@ export default function App() {
       setMaxStreamRub(String(Math.round(next.filter.max_amount_minor / 100)));
     } catch (err) {
       setBanksError(String(err));
+    }
+  }
+
+  async function handleInstallRussianCa() {
+    setCaBusy(true);
+    setBanksError(null);
+    setBanksNotice(null);
+    try {
+      const status = await invoke<RussianCaStatus>("certs_install_russian_ca");
+      setRussianCaStatus(status);
+      setBanksNotice(
+        status.all_installed
+          ? "Сертификаты Минцифры успешно установлены в хранилище Windows."
+          : "Установка завершена, проверьте подтверждение Windows."
+      );
+    } catch (err) {
+      setBanksError(String(err));
+    } finally {
+      setCaBusy(false);
     }
   }
 
@@ -623,6 +662,7 @@ export default function App() {
       .catch(() => undefined);
 
     void refreshAccount();
+    void refreshRussianCaStatus();
     const timer = window.setInterval(() => {
       void refreshAccount();
     }, 3000);
@@ -641,6 +681,7 @@ export default function App() {
   useEffect(() => {
     if (tab !== "banks") return;
     void refreshBanksState();
+    void refreshRussianCaStatus();
     const timer = window.setInterval(() => {
       void refreshBanksState();
     }, 2500);
@@ -1373,6 +1414,48 @@ export default function App() {
 
             {banksError && <div className="msg-box error">{banksError}</div>}
             {banksNotice && <div className="msg-box ok">{banksNotice}</div>}
+
+            <div className="card">
+              <div className="row-between">
+                <div>
+                  <h3 className="section-title">Сертификаты Минцифры РФ (Сбер, ВТБ, Альфа)</h3>
+                  <div className="muted" style={{ marginTop: 4 }}>
+                    Статус в Windows:{" "}
+                    {russianCaStatus?.all_installed ? (
+                      <span className="status-on">Установлены в Windows</span>
+                    ) : (
+                      <span className="status-off">
+                        Встроена автопроверка • не установлены в Windows
+                      </span>
+                    )}
+                  </div>
+                  <p className="muted" style={{ margin: "6px 0 0" }}>
+                    {russianCaStatus?.details ??
+                      "В окнах банков DiDonate автоматически проверяется официальный корень Russian Trusted Root CA. Установка в Windows поможет открывать банки и в обычном браузере."}
+                  </p>
+                </div>
+                <div className="row-actions">
+                  {!russianCaStatus?.all_installed && (
+                    <button
+                      className="btn small"
+                      disabled={caBusy}
+                      onClick={() => void handleInstallRussianCa()}
+                    >
+                      {caBusy ? "Установка..." : "Установить в Windows"}
+                    </button>
+                  )}
+                  <a
+                    href="https://www.gosuslugi.ru/crt"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn secondary small"
+                    style={{ textDecoration: "none" }}
+                  >
+                    Страница Госуслуг
+                  </a>
+                </div>
+              </div>
+            </div>
 
             <div className="card">
               <div className="row-between">

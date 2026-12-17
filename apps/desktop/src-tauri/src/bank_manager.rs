@@ -459,6 +459,8 @@ pub async fn bank_open(
 
     let parsed_url =
         tauri::Url::parse(&target_url).map_err(|err| format!("Некорректный URL: {err}"))?;
+    let blank_url =
+        tauri::Url::parse("about:blank").map_err(|err| format!("Некорректный URL: {err}"))?;
     let profile_dir = bank_profile_dir(bank)?;
     let blur_enabled = {
         let guard = state.banks.slots.lock().unwrap_or_else(|e| e.into_inner());
@@ -478,13 +480,16 @@ pub async fn bank_open(
         format!("DiDonate - {} (Защищённый режим)", find_bank(bank).name)
     };
 
-    let window = WebviewWindowBuilder::new(&app, label.as_str(), WebviewUrl::External(parsed_url))
+    let window = WebviewWindowBuilder::new(&app, label.as_str(), WebviewUrl::External(blank_url))
         .title(title)
         .inner_size(1100.0, 760.0)
         .data_directory(profile_dir)
         .initialization_script(&observer_js)
         .on_navigation(move |nav_url| {
             let url_str = nav_url.as_str();
+            if url_str == "about:blank" {
+                return true;
+            }
             let host = nav_url.host_str().unwrap_or("unknown");
             let allowed = dev_mode || is_url_allowed(bank, url_str, nav_custom_host.as_deref());
             nav_state
@@ -510,6 +515,14 @@ pub async fn bank_open(
         })
         .build()
         .map_err(|err| format!("Не удалось открыть окно банка: {err}"))?;
+
+    crate::russian_ca::attach_webview2_cert_handler(
+        &window,
+        bank,
+        allowed_custom_host,
+        dev_mode,
+    );
+    let _ = window.navigate(parsed_url);
 
     let affinity = if dev_mode {
         security::dev_mode_display_affinity()

@@ -10,6 +10,7 @@ mod local_db;
 mod moderation;
 mod obs_server;
 mod relay_client;
+mod russian_ca;
 mod secrets;
 mod security;
 mod sync;
@@ -423,6 +424,8 @@ fn main() {
             bank_manager::bank_ingest_payload,
             bank_manager::bank_ingest_dom,
             bank_manager::bank_report_session_expired,
+            russian_ca::certs_get_russian_ca_status,
+            russian_ca::certs_install_russian_ca,
             security::security_network_log,
             tts::tts_get_settings,
             tts::tts_save_settings,

@@ -263,6 +263,20 @@
     - `globals.css`: добавлены `touch-action: manipulation` и `-webkit-tap-highlight-color: transparent`.
     - `page.tsx`, `CommentDemo.tsx`, `faq/page.tsx`, `FaqAccordion.tsx`, `SiteFooter.tsx`, `StorageModeChooser.tsx`, `onboarding/storage/page.tsx`, `DashboardClient.tsx`, `DonatePageClient.tsx`: настроены мобильные отступы (`px-4`, `pt-20`), `text-base sm:text-sm` на полях ввода/выбора (без авто-зума в iOS Safari), стекинг кнопок `w-full sm:w-auto`, `min-w-0` и `break-all` для номеров карт и префикса `/u/slug`, адаптивный QR-блок `h-48 w-48 sm:h-56 sm:w-56`.
 
+---
+
+## 2026-12-17 — Поддержка сертификатов Минцифры РФ (`Russian Trusted Root CA`) в Windows-клиенте
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - **`apps/desktop/src-tauri/certs/`:** добавлены официальные сертификаты НУЦ Минцифры (`Russian_Trusted_Root_CA.cer`, `Russian_Trusted_Sub_CA.cer`, `Russian_Trusted_Sub_CA_2024.cer`), скачанные с `gu-st.ru`.
+  - **`apps/desktop/src-tauri/src/russian_ca.rs`:**
+    - Встроена криптографическая проверка цепочки через `rustls-webpki` (`verify_chain_against_russian_root`): в окнах банков WebView2 (`attach_webview2_cert_handler` через `ServerCertificateErrorDetected`) ошибка `ERR_CERT_AUTHORITY_INVALID` автоматически пропускается **только** если цепочка подписана официальным `Russian Trusted Root CA`, совпадает с доменом и не истекла (с юнит-тестами на реальной цепочке `*.online.sberbank.ru`).
+    - Добавлены Tauri-команды `certs_get_russian_ca_status` (проверка по SHA-1 отпечаткам через `certutil -user -store` / `-store`) и `certs_install_russian_ca` (установка Root + Sub + Sub 2024 в хранилище текущего пользователя Windows с системным подтверждением).
+  - **`apps/desktop/src-tauri/src/bank_manager.rs` и `main.rs`:** окно банка теперь инициализируется на `about:blank` с подключением обработчика сертификатов до первого перехода на URL банка, чтобы не было гонки при старте.
+  - **`apps/desktop/src/App.tsx`:** во вкладке «Мониторинг банков» добавлена карточка статуса сертификатов Минцифры с кнопкой «Установить в Windows» и ссылкой на `https://www.gosuslugi.ru/crt`.
+
+
 
 
 
