@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>DiDonate AlertBox</title>
+  <style>
+    body { margin: 0; background: transparent; font-family: sans-serif; }
+    #alert { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: white; opacity: 0; transition: opacity .3s; }
+    #alert.visible { opacity: 1; }
+    #content { padding: 24px; border-radius: 16px; background: rgba(15, 23, 42, .95); }
+    #amount { color: #22d3ee; font-size: 1.5em; }
+  </style>
+</head>
+<body>
+  <div id="alert"><div id="content"><strong id="donor"></strong><div id="amount"></div><div id="message"></div></div></div>
+  <script>
+    (() => {
+      const token = new URL(location.href).searchParams.get("token");
+      if (!token) return;
+      const alert = document.getElementById("alert");
+      let timer;
+      function connect() {
+        const socket = new WebSocket(`ws://${location.host}/api/v1/obs/ws?token=${encodeURIComponent(token)}`);
+        socket.onclose = () => setTimeout(connect, 2000);
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type !== "donation" || !data.payload) return;
+            document.getElementById("donor").textContent = data.payload.donor_name || "Аноним";
+            document.getElementById("amount").textContent = data.payload.amount_formatted || "";
+            document.getElementById("message").textContent = data.payload.message || "";
+            clearTimeout(timer);
+            alert.classList.add("visible");
+            timer = setTimeout(() => alert.classList.remove("visible"), 8000);
+          } catch (_) { /* Ignore malformed events. */ }
+        };
+      }
+      connect();
+    })();
+  </script>
+</body>
+</html>

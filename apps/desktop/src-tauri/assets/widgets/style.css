@@ -1,0 +1,4 @@
+/* Base styles for DiDonate OBS widgets */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: transparent; color: #f8fafc; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

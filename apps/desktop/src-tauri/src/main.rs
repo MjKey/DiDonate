@@ -3,6 +3,7 @@
 mod api_client;
 mod auth;
 mod local_db;
+mod obs_server;
 mod relay_client;
 mod secrets;
 mod sync;
@@ -24,6 +25,8 @@ use relay_client::RelayRuntime;
 use serde::Serialize;
 use tauri::{Manager, State};
 
+use crate::obs_server::ObsRuntime;
+
 #[derive(Debug, Serialize)]
 struct AppInfo {
     name: &'static str,
@@ -40,6 +43,7 @@ pub struct AppState {
     pub session: Arc<Mutex<Option<auth::Session>>>,
     pub sync: Arc<Mutex<sync::SyncState>>,
     pub relay: Arc<RelayRuntime>,
+    pub obs: Arc<ObsRuntime>,
     pub login_in_progress: Arc<AtomicBool>,
 }
 
@@ -61,12 +65,14 @@ impl AppState {
             storage_mode,
             ..Default::default()
         }));
+        let obs = Arc::new(ObsRuntime::new()?);
         Ok(Self {
             api,
             db,
             session,
             sync,
             relay: Arc::new(RelayRuntime::default()),
+            obs,
             login_in_progress: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -222,6 +228,9 @@ fn main() {
                 relay_client::run_relay_loop(relay_state).await;
             });
 
+            let obs_state = state.clone();
+            obs_state.obs.start();
+
             let startup_state = state.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_millis(500)).await;
@@ -251,7 +260,8 @@ fn main() {
             sync::delete_local_card,
             sync::set_publish_enabled,
             sync::switch_to_app_only,
-            sync::import_cards_to_server
+            sync::import_cards_to_server,
+            obs_server::obs_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running DiDonate desktop application");
