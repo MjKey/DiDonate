@@ -107,7 +107,7 @@
 - [x] **2.2. Локальное зашифрованное хранилище:**
   - Подключить SQLite с шифрованием (`SQLCipher`), генерировать случайный 256-bit мастер-ключ и хранить его в **Windows Credential Manager** (DPAPI).
   - Реализовать миграции локальной БД (`donations`, `seen_transactions`, `widgets`, `alert_variations`, `donation_goals`, `integrations`, `forward_deliveries`, `moderation_rules`).
-- [ ] **2.3. Локальный сервер OBS (`axum` на `127.0.0.1:<port>`):**
+- [x] **2.3. Локальный сервер OBS (`axum` на `127.0.0.1:<port>`):**
   - Генерация 256-bit токена доступа для виджетов, проверка заголовка `Host` (защита от DNS Rebinding) и строгий CORS.
   - Раздача встроенных статических шаблонов виджетов через `rust-embed`.
   - WebSocket хаб для мгновенной рассылки событий в OBS Browser Source с авто-реконнектом.

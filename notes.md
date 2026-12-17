@@ -116,3 +116,21 @@
 - **Причина:** в продакшен-конфиге nginx для `location /api/` не пробрасывались заголовки `Upgrade` и `Connection`, поэтому WebSocket-апгрейд до `/api/v1/relay/ws` не доходил до API (Axum отвечал 400 на отсутствие upgrade-заголовков). В репозитории `infra/nginx/di.mjkey.ru.conf` было то же самое.
 - **Исправление:** в `infra/nginx/di.mjkey.ru.conf` и на сервере `mysite` (`/etc/nginx/sites-available/di.mjkey.ru`) в `location /api/` добавлены `proxy_set_header Upgrade $http_upgrade;` и `proxy_set_header Connection $connection_upgrade;`, `proxy_read_timeout` увеличен до `120s`; конфиг проверен `nginx -t`, nginx перезагружен.
 - **Проверка:** с временной desktop-сессией рукопожатие `GET /api/v1/relay/ws` через `https://di.mjkey.ru` вернуло `HTTP/1.1 101 Switching Protocols` и первое кадр-сообщение сервера `{"type":"ready","heartbeat_secs":20,"ttl_secs":60}`; тестовая сессия удалена.
+
+---
+
+## 2026-12-17 — Завершение Фазы 2.3: локальный OBS-сервер (axum на 127.0.0.1:39110)
+
+- **Когда делали:** 2026-12-17 (UTC+3)
+- **Что делали:**
+  - Создан модуль `apps/desktop/src-tauri/src/obs_server.rs` — встроенный axum-сервер на `127.0.0.1:39110`.
+  - Реализована генерация 256-bit токена (hex) при первом запуске; токен сохраняется в Windows Credential Manager (`DiDonate:obs_widget_token`) через `secrets.rs`.
+  - Защита от DNS Rebinding: проверка заголовка `Host` (строго `127.0.0.1:39110`) и `Origin` (строго `http://127.0.0.1:39110` или отсутствие Origin). Любой другой хост/ориджин → `403 Forbidden`.
+  - Строгий CORS и security headers: `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
+  - Встроенный виджет AlertBox (`assets/widgets/alert.html`, `style.css`) раздаётся через `rust-embed`; при загрузке в OBS Browser Source (`http://127.0.0.1:39110/widgets/alert?token=...`) устанавливает WebSocket-соединение на `/api/v1/obs/ws?token=...` с авто-реконнектом.
+  - WebSocket-хаб на `broadcast::channel(64)` — мгновенная рассылка событий донатов всем подключенным OBS Browser Source.
+  - Добавлена Tauri-команда `obs_status` → возвращает URL виджета (`http://127.0.0.1:39110/widgets/alert?token=...`) и ошибку (если сервер не запустился).
+  - Unit-тест `widget_and_websocket_enforce_access_and_forward_events` проверяет: доступ с правильным токеном/Host/Origin → 200/101, без токена/с чужим Host/Origin → 403, событие через `broadcast` приходит в WS.
+  - Обновлён `Cargo.toml`: добавлены `rust-embed`, `tower-http` (cors/trace/fs), `tracing`.
+  - CI run `50019970746` (commit `b345d08`) — все джобы зелёные (Detect, Rust fmt/clippy/tests Linux, Next.js lint/build, Windows Desktop tests/clippy + Tauri build/artifacts).
+  - В `ROADMAP.md` отмечен пункт 2.3 как выполненный.
